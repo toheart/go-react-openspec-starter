@@ -7,9 +7,9 @@
 进入 `archive` 前必须确认：
 
 - `design-state.json` 已完成设计阶段。
-- `execution-state.json` 已完成执行阶段的实现、代码审查、测试写作和 QA 验收。
-- `qa-report.md` 已存在。
-- `gate-test` 已通过；非 trust 模式下必须有用户明确确认。
+- `execution-state.json` 已完成 `test-design`、`implement`、`code-review`、`test-run`。
+- `.orchestrator/test-evidence.md` 已存在，且 `change-gate` Required 的 FAIL / SKIP / NOT_RUN 均为零。
+- `gate-delivery` 已通过；非 trust 模式下必须有用户明确确认。
 - 需要保留的测试资产已经落盘。
 
 如果任何条件不满足，不允许归档。
@@ -32,6 +32,10 @@ openspec status --change "<change-name>" --json
 openspec archive <change-name> --yes
 ```
 
+`openspec archive` 会把 `openspec/changes/<change-name>/` 移到
+`openspec/changes/archive/<YYYY-MM-DD>-<change-name>/`。`scripts/orchestrator-state.py`
+能识别归档目录，归档后继续读写状态不会重建空的活跃目录。
+
 如果 CLI 不可用，才考虑手动移动目录；手动归档前必须说明原因，并保持 `.openspec.yaml` 随 change 一起移动。
 
 ## 输出给父流程
@@ -43,7 +47,5 @@ change name
 archive location
 artifact completion summary
 task completion summary
-qa report path
+test evidence path
 ```
-
-归档后由父 Skill 决定是否进入 `requirement-sync`。当前项目默认将 `requirement-sync` 标记为 `skipped`，除非用户明确要求并且外部依赖可用。

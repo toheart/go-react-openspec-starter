@@ -24,7 +24,7 @@ openspec list --json
 openspec/changes/<change-name>/proposal.md
 openspec/changes/<change-name>/design.md
 openspec/changes/<change-name>/tasks.md
-openspec/changes/<change-name>/.orchestrator/brief.md
+openspec/changes/<change-name>/.orchestrator/explore-report.md
 ```
 
 缺失文件不阻塞探索，但需要在结论中说明信息缺口。

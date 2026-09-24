@@ -3,5 +3,8 @@ npm-cache/
 templates/frontend/node_modules/
 templates/frontend/dist/
 templates/backend/bin/
+templates/.cursor/
+templates/.claude/skills/
+templates/.tmpbin/
 *.log
 .tmpbin/

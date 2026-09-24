@@ -9,27 +9,32 @@
 - 使用自己的上下文
 - 可配置自定义 prompt、tool access、model
 
-官方文档当前可确认的是“支持 custom subagents”，但我没有从可抓取的官方页面中拿到一个稳定的、可直接写死在仓库里的专用调用语法。因此这里不要编造 `Task(...)` 之类的伪 API。
+官方文档当前可确认的是「支持 custom subagents」，但没有稳定、可直接写死在仓库里的专用调用语法。因此这里不要编造 `Task(...)` 之类的伪 API。
 
-## 本仓库约定的启动方式
+## 本项目的 agent 定义位置
 
-在 Cursor 主对话里，显式要求当前 agent 使用某个 subagent。推荐句式：
+**本项目不生成 Cursor 原生 agent 定义目录（`.cursor/agents/`）。** agent 定义以 `.claude/agents/*.md` 为唯一源，Cursor 侧通过读取这些文件获得角色指令。
+
+`.cursor/skills/` 由 `scripts/sync-ide-skills.ps1`（或 `.sh`）从 `.agents/skills/` 生成，只包含 Skill，不含 agent 定义。不要手工编辑镜像目录。
+
+## 本仓库约定的委托方式
+
+在 Cursor 主对话里显式要求当前 agent 承担某个角色，并**要求它先读取角色定义文件**：
 
 ```text
-Use the qa-test-planner subagent to generate openspec/changes/<change-name>/test-plan.md.
+Read .claude/agents/explorer.md and follow all instructions in it.
+Then complete the explore stage for change <change-name>: report affected files,
+data model impact, risks and test entry points, and write the result to
+openspec/changes/<change-name>/.orchestrator/explore-report.md.
 ```
 
-如果 Cursor UI 当前版本支持从 subagent 列表或 @-mention 里直接选择，就优先用 UI；否则就用上面的自然语言显式委托。
+如果 Cursor UI 当前版本支持从 subagent 列表或 @-mention 里直接选择，就优先用 UI。
 
-## 定义文件位置
+## 设计阶段常用角色
 
-- 本仓库当前把 Cursor subagent 定义放在 `.cursor/agents/<agent-name>.md`
-- 调度前，先让目标 subagent 读取自己的定义文件
-
-## 设计阶段常用 agent
-
-- `qa-test-planner`
-- 只读调研 agent
+| 阶段 | 角色 | 定义文件 |
+|------|------|----------|
+| explore | `explorer` | `.claude/agents/explorer.md` |
 
 说明：`design-review` 固定由主流程读取并执行 `.agents/skills/design-review/SKILL.md`，不要调度 Cursor subagent。
 

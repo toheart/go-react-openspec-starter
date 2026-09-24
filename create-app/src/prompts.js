@@ -67,41 +67,6 @@ export async function collectInputs(projectDirName) {
             if (!v.includes('/')) return '需要完整路径 (如 github.com/org/repo)';
           },
         }),
-
-      adapter: () =>
-        p.select({
-          message: '选择 AI IDE（生成编排文件）',
-          options: [
-            { value: 'cursor', label: 'Cursor', hint: '.cursor/ + hooks.json + Task tool' },
-            { value: 'claude-code', label: 'Claude Code', hint: '.claude/ + CLAUDE.md + Agent tool' },
-            { value: 'codex', label: 'Codex', hint: '.codex/ + AGENTS.md + spawn agent' },
-            { value: '', label: '跳过', hint: '稍后手动运行 npx ai-pipeline init <adapter>' },
-          ],
-        }),
-
-      pipelineTemplate: ({ results }) => {
-        if (!results.adapter) return Promise.resolve('');
-        return p.select({
-          message: '选择流水线模板',
-          options: [
-            {
-              value: 'go-react-fullstack',
-              label: 'Go+React 全栈',
-              hint: 'propose → test-design → implement(BE∥FE) → test → archive',
-            },
-            {
-              value: 'backend-only',
-              label: '纯后端',
-              hint: 'propose → implement → test → archive',
-            },
-            {
-              value: 'hotfix',
-              label: '热修复',
-              hint: 'implement → test → archive（跳过 propose）',
-            },
-          ],
-        });
-      },
     },
     {
       onCancel: () => {
@@ -150,8 +115,6 @@ export async function collectInputs(projectDirName) {
     envPrefix,
     backendModule,
     shortDescription,
-    adapter: group.adapter,
-    pipelineTemplate: group.pipelineTemplate,
     skipGoModTidy: false,
   };
 }

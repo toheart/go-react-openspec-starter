@@ -1,20 +1,9 @@
-schema: spec-driven
+schema: spec-driven-custom
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
-
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+# 项目上下文：生成 artifacts 时会展示给 AI。
+# 生成项目时由 create-go-react-app 注入实际值。
+#
+# 注意：写作约束（proposal 要有哪些段落、tasks 怎么分级、design 必须包含哪两节）
+# 由 openspec/schemas/spec-driven-custom/schema.yaml 定义，不要在这里重复声明。
+context: |
+  （由 create-go-react-app 注入）

@@ -5,7 +5,6 @@ import { resolveTargetDir, collectInputs } from './prompts.js';
 import { copyTemplate } from './copy.js';
 import { replaceMetadata } from './metadata.js';
 import { injectOpenSpecContext } from './openspec.js';
-import { initPipeline } from './pipeline.js';
 
 export async function main(cliTargetDir) {
   p.intro(pc.bgCyan(pc.black(' create-go-react-app ')));
@@ -49,18 +48,7 @@ export async function main(cliTargetDir) {
     }
   }
 
-  // Step 6: ai-pipeline init
-  if (inputs.adapter) {
-    s.start(`初始化 AI Pipeline (${inputs.adapter})...`);
-    const ok = await initPipeline(targetDir, inputs.adapter, inputs.pipelineTemplate);
-    if (ok) {
-      s.stop(`AI Pipeline 编排文件已生成 (${inputs.adapter})`);
-    } else {
-      s.stop(pc.yellow('ai-pipeline 初始化跳过（可稍后手动运行）'));
-    }
-  }
-
-  // Step 7: git init
+  // Step 6: git init
   s.start('初始化 Git 仓库...');
   try {
     const { execSync } = await import('node:child_process');
@@ -85,8 +73,6 @@ export async function main(cliTargetDir) {
       `${pc.cyan('Display Name')}:     ${inputs.displayName}`,
       `${pc.cyan('Frontend Pkg')}:     ${inputs.frontendPackageName}`,
       `${pc.cyan('Env Prefix')}:       ${inputs.envPrefix}`,
-      `${pc.cyan('AI IDE')}:           ${inputs.adapter || '未选择'}`,
-      `${pc.cyan('Pipeline 模板')}:    ${inputs.pipelineTemplate || '未选择'}`,
       '',
       `${pc.dim('更新文件:')}`,
       ...updatedFiles.map((f) => `  ${pc.green('✓')} ${f}`),
@@ -102,9 +88,13 @@ export async function main(cliTargetDir) {
   console.log(`  ${pc.cyan(`cd ${projectDirName}`)}`);
   console.log(`  ${pc.cyan('make dev')}              启动前后端开发服务器`);
   console.log(`  ${pc.cyan('make check')}            运行 lint + test + build`);
-  if (inputs.adapter) {
-    console.log(`  ${pc.cyan('make pipeline-serve')}   启动 Pipeline Dashboard`);
-  }
+  console.log('');
+  console.log(pc.bold('AI 工作流'));
+  console.log('');
+  console.log(
+    `  在 AI IDE 中执行 ${pc.cyan('$feature-design <change-name>')} 推进设计，`
+  );
+  console.log(`  再用 ${pc.cyan('$feature-exec <change-name>')} 完成实现、测试与归档。`);
   console.log('');
 }
 

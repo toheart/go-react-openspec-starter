@@ -1,101 +1,74 @@
 # Gate 模板
 
-## 通用流程
+正常 feature 只有两个人工 Gate：设计侧 `gate-design`（见 `feature-design/references/gate-templates.md`）
+和交付侧 `gate-delivery`。
 
-1. 先汇总上一阶段的关键结果。
-2. 非信任模式下，给用户明确选项：通过、修改、停止。
-3. 非信任模式下，输出选项后必须停止本轮响应，等待用户下一条消息。
-4. 非信任模式下，在用户明确选择“通过”之前，禁止调用 `set-gate ... passed`、禁止进入下一阶段、禁止归档。
-5. 信任模式下，输出 `[信任通过]` 与理由后继续。
-6. 如果测试存在失败项，不能在信任模式下强行通过 `gate-test`。
+## gate-delivery
 
-## gate-code
+摘要必须覆盖：
 
-摘要至少覆盖：
-
-- 后端审查结论
-- 前端审查结论
-- 是否存在阻断项
-- 需要用户判断的事项
-
-非信任模式参考输出：
+- 实现任务完成情况
+- Reviewer 阻断项
+- P0/P1 场景映射（covered / total）
+- 各测试层与执行通道的 required / executed / PASS / FAIL / SKIP / NOT_RUN
+- Red/Green 或替代证据
+- 人工或灰度验证
+- waiver 与遗留风险
+- 按需 Browser UI / System E2E 的触发情况与未运行风险
 
 ```text
-## Gate: 代码审查确认
+## Gate: Feature 交付
 
-<后端审查摘要>
-<前端审查摘要>
-<阻断项、已修复项与剩余风险>
+实现任务：<完成 / 未完成>
+代码审查：<阻断项>
+P0/P1 场景映射：<covered/total>
+
+| 层级 / 执行通道 | Required | Executed | PASS | FAIL | SKIP | NOT_RUN |
+|---|---:|---:|---:|---:|---:|---:|
+|  |  |  |  |  |  |  |
+
+Red/Green 或替代证据：<摘要>
+人工/灰度验证：<摘要>
+Waiver 与遗留风险：<摘要>
+按需 Browser UI / System E2E：<触发情况、结果或 NOT_RUN 风险>
 
 选项：
-1. 通过，进入测试写作
-2. 回到实现/修复阶段
-3. 停止本次变更
-
-请回复选项编号或明确指令。
+1. 通过并归档
+2. 返回修改
+3. 停止
 ```
 
-输出该模板后必须停止，不得调用 `set-gate execution <change-name> gate-code passed`。
+硬条件不满足时只能失败，不提供「跳过并归档」。信任模式也必须满足全部硬条件，通过时输出
+`[信任通过]` 和可审计理由。
 
-## gate-test-code
+输出该模板后必须停止本轮响应，不得调用 `set-gate execution <change-name> gate-delivery passed`。
 
-摘要至少覆盖：
+## gate-test-failure（条件 Gate）
 
-- `test-writer` 新增或更新的测试文件
-- 覆盖到的 `test-plan.md` 场景
-- `go test` 结果
-
-非信任模式参考输出：
+该 Gate 只在测试失败控制触发时出现，不属于正常全绿路径。
 
 ```text
-## Gate: 测试代码确认
+## Gate: 测试失败处置
 
-<测试代码摘要>
-<覆盖场景摘要>
-<自动化测试结果>
-<剩余风险>
+失败分类：<business / test_asset / environment / fixture>
+失败轮次：<failure_cycle>
+已完成证据：<摘要>
+失败或 NOT_RUN：<摘要>
+建议方案：<建议及原因>
+预计成本：<时间 / 环境 / 授权>
 
 选项：
-1. 通过，进入 QA 验收
-2. 回到测试写作阶段修复
-3. 停止本次变更
-
-请回复选项编号或明确指令。
+1. 继续修复
+2. 暂缓外部测试，保留 NOT_RUN
+3. 停止
 ```
 
-输出该模板后必须停止，不得调用 `set-gate execution <change-name> gate-test-code passed`。
+进入该 Gate 前必须已经执行：
 
-## gate-test
-
-摘要至少覆盖：
-
-- `qa-report.md` 的通过 / 失败 / 跳过统计
-- 失败用例列表
-- 是否满足归档条件
-
-非信任模式参考输出：
-
-```text
-## Gate: 测试结果确认
-
-<QA 与测试固化摘要>
-
-选项：
-1. 通过，进入归档
-2. 回到实现阶段修复
-3. 停止本次变更
-
-请回复选项编号或明确指令。
+```bash
+python scripts/orchestrator-state.py set-stage execution <change-name> <failed-stage> failed \
+  --overall-status paused --failure-class <class> --reason "<summary>"
 ```
 
-输出该模板后必须停止，不得调用 `set-gate execution <change-name> gate-test passed` 或 `openspec archive`。
-
-信任模式参考输出：
-
-```text
-## [信任通过] Gate: 测试结果确认
-
-<QA 与测试固化摘要>
-
-通过理由：测试全部通过，产物齐备，可以进入归档。
-```
+选择 1 后只激活明确的目标阶段，并把其下游阶段重置为 `pending`；选择 2 或 3 时保持 `paused`，
+不得进入 `gate-delivery` 或 `archive`。

@@ -2,44 +2,46 @@
 
 ## 官方能力边界
 
-根据 Cursor 官方 Subagents 文档与 2.4 更新说明，Cursor 已支持 subagents，并且这些 subagents：
+Cursor 支持 subagents：在编辑器和 CLI 中可用、并行运行、使用独立上下文、可配置 prompt / tool access / model。
 
-- 在编辑器和 CLI 中可用
-- 会并行运行
-- 使用自己的上下文
-- 可配置自定义 prompt、tool access、model
+官方没有公开稳定的、可写进 Skill 的专用调用语法，因此本项目不写死伪 API。
 
-但我没有从可抓取的官方页面里拿到一个稳定的专用调用语法，因此这里不要写死伪 API。
+## 本项目的 agent 定义位置
 
-## 本仓库约定的启动方式
+**本项目不生成 Cursor 原生 agent 定义目录（`.cursor/agents/`）。** agent 定义以 `.claude/agents/*.md` 为唯一源。
 
-在 Cursor 主对话里，显式要求当前 agent 使用某个 subagent。推荐句式：
+`.cursor/skills/` 由 `scripts/sync-ide-skills.ps1`（或 `.sh`）从 `.agents/skills/` 生成，只包含 Skill，不含 agent 定义。不要手工编辑镜像目录。
+
+## 本仓库约定的委托方式
+
+`feature-exec` 是编排型 Skill，需要在不同阶段承担不同角色。在 Cursor 主对话里显式点名角色，并要求先读取角色定义：
 
 ```text
-Use the backend-implementer subagent to complete Backend Tasks from tasks.md.
-Use the test-writer subagent to write integration tests from test-plan.md.
-Use the qa-tester subagent to execute test-plan.md and write qa-report.md.
+Read .claude/agents/backend-implementer.md and follow all instructions in it.
+Then complete the Backend Tasks in openspec/changes/<change-name>/tasks.md.
+
+Read .claude/agents/frontend-reviewer.md and follow all instructions in it.
+Then review the frontend diff for change <change-name>.
 ```
 
-如果当前版本 Cursor UI 支持从 subagent 列表或 @-mention 直接选择，就优先用 UI；否则继续用自然语言显式委托。
+如果 Cursor UI 当前版本支持从 subagent 列表或 @-mention 里直接选择，就优先用 UI。
 
-## 定义文件位置
+## 执行阶段常用角色
 
-- 本仓库当前把 Cursor subagent 定义放在 `.cursor/agents/<agent-name>.md`
-- 调度前，先让目标 subagent 读取自己的定义文件
-
-## 执行阶段常用 agent
-
-- `backend-implementer`
-- `frontend-implementer`
-- `backend-reviewer`
-- `frontend-reviewer`
-- `test-writer`
-- `qa-tester`
+| 阶段 | 角色 | 定义文件 |
+|------|------|----------|
+| test-design | `qa-test-planner`（可选，展开场景表） | `.claude/agents/qa-test-planner.md` |
+| implement | `backend-implementer` | `.claude/agents/backend-implementer.md` |
+| implement | `frontend-implementer` | `.claude/agents/frontend-implementer.md` |
+| implement（App/API/Integration 测试） | `test-writer` | `.claude/agents/test-writer.md` |
+| code-review | `backend-reviewer` | `.claude/agents/backend-reviewer.md` |
+| code-review | `backend-arch-reviewer` | `.claude/agents/backend-arch-reviewer.md` |
+| code-review | `frontend-reviewer` | `.claude/agents/frontend-reviewer.md` |
+| test-run | `qa-tester` | `.claude/agents/qa-tester.md` |
 
 ## Prompt 约束
 
 - 明确当前阶段名称
 - 明确输入工件路径
 - 明确输出文件或报告位置
-- 实现和测试阶段可以改代码，审查和 QA 阶段默认不改业务代码
+- 实现和测试写作阶段可以改代码；审查、测试执行与 Gate 阶段默认不改业务代码

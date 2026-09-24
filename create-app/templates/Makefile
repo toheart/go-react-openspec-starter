@@ -1,4 +1,4 @@
-.PHONY: dev dev-backend dev-frontend check clean pipeline-serve pipeline-status
+.PHONY: dev dev-backend dev-frontend check clean
 
 dev:
 	@echo "Starting backend (:8080) and frontend (:3000)..."
@@ -13,12 +13,6 @@ dev-frontend:
 check:
 	@cd backend && make check
 	@cd frontend && npm run lint && npm run build
-
-pipeline-serve:
-	@npx ai-pipeline serve
-
-pipeline-status:
-	@npx ai-pipeline status
 
 clean:
 	@rm -rf backend/bin frontend/dist

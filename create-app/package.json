@@ -1,7 +1,7 @@
 {
   "name": "@toheart/create-go-react-app",
   "version": "1.0.0",
-  "description": "Interactive CLI to scaffold Go + React full-stack projects with OpenSpec and AI Pipeline",
+  "description": "Interactive CLI to scaffold Go + React full-stack projects with DDD layering, OpenSpec spec-driven workflow and AI feature pipeline",
   "type": "module",
   "bin": {
     "create-go-react-app": "./bin/create.js"
@@ -12,7 +12,6 @@
   "files": [
     "bin/",
     "src/",
-    "pipeline-templates/",
     "templates/"
   ],
   "keywords": [
@@ -21,7 +20,6 @@
     "go",
     "react",
     "openspec",
-    "ai-pipeline",
     "ddd"
   ],
   "license": "MIT",

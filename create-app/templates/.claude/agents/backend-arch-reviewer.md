@@ -43,7 +43,7 @@ tools: Read, Grep, Glob, Bash
 - Application 层负责用例编排，不直接暴露 HTTP 细节。
 - Interfaces 层负责 HTTP 处理、参数绑定和响应封装。
 - Infrastructure 层实现外部依赖和存储适配。
-- 新增依赖注入必须保持可读、可测试，不制造循环依赖。
+- 新增依赖装配必须保持在 `internal/wire/container.go` 的 `BuildHTTPServer` 内，可读、可测试，不制造循环依赖。
 
 ### Step 2：分析变更范围
 
@@ -53,7 +53,7 @@ tools: Read, Grep, Glob, Bash
 domain / application / interfaces / infrastructure / wire
 ```
 
-判断是否涉及结构性变更：新增类型、拆分/合并包、修改接口、修改依赖注入、跨层调用。
+判断是否涉及结构性变更：新增类型、拆分/合并包、修改接口、修改依赖装配、跨层调用。
 
 ### Step 3：执行核心检查
 
@@ -61,7 +61,7 @@ domain / application / interfaces / infrastructure / wire
 |--------|------|--------|
 | CHECK-1 DDD 分层 | domain 是否依赖 infrastructure/interfaces | ERROR |
 | CHECK-2 Application 膨胀 | application service 是否承担过多职责 | WARN |
-| CHECK-3 依赖注入复杂度 | 构造函数参数、wire 关系是否过重 | WARN |
+| CHECK-3 依赖装配复杂度 | 构造函数参数、`container.go` 装配是否过重 | WARN |
 | CHECK-4 包边界有效性 | 新增包是否有清晰职责与消费方 | WARN |
 | CHECK-5 跨层数据穿透 | DTO/domain/entity 是否混用 | ERROR/WARN |
 

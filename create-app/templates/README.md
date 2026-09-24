@@ -1,6 +1,6 @@
 # {{DISPLAY_NAME}}
 
-Go + React 全栈项目，基于 DDD 分层架构、OpenSpec 规范驱动和 AI Pipeline 编排。
+Go + React 全栈项目，DDD 分层架构 + OpenSpec 规范驱动 + AI feature 工作流。
 
 ## Quick Start
 
@@ -12,8 +12,9 @@ make dev    # 启动 backend(:8080) + frontend(:3000)
 
 - **Go 后端**：Cobra CLI + Gin HTTP + Viper 配置 + `log/slog` 日志，DDD 四层分层
 - **React 前端**：TypeScript + Vite，共享 API Service 层
-- **OpenSpec**：4 套工程规范（Go Style / TS Style / API Conventions / Testing），context 自动注入
-- **AI Pipeline**：YAML 流水线模板 + IDE 编排文件自动生成
+- **OpenSpec**：`spec-driven-custom` schema（capability spec + L1/L2/L3 任务分级），4 套工程规范，context 自动注入
+- **AI 工作流**：`$feature-design` / `$feature-exec` 编排 Skill，跨 IDE 共享 `.orchestrator/` 状态
+- **系统 E2E**：`$system-e2e` 按需运行真实前后端旅程，Playwright 输出可追溯的业务结果
 - **CI/CD**：GitHub Actions 流水线
 - **容器化**：Dockerfile + docker-compose
 
@@ -22,6 +23,15 @@ make dev    # 启动 backend(:8080) + frontend(:3000)
 ```
 ├── Makefile                          # make dev / check
 ├── docker-compose.yml
+├── AGENTS.md                         # 项目规则与 AI 工作流入口
+├── CLAUDE.md                         # Claude Code 入口
+├── .agents/skills/                   # Skill 源目录
+├── .claude/agents/                   # Claude Code subagent 定义
+├── .codex/agents/                    # Codex subagent 定义
+├── scripts/
+│   ├── orchestrator-state.py         # 设计/执行共享状态机
+│   ├── check-test-env.py             # 测试环境检查
+│   └── sync-ide-skills.*             # Skill 镜像同步
 ├── backend/
 │   ├── Dockerfile
 │   ├── Makefile
@@ -34,18 +44,20 @@ make dev    # 启动 backend(:8080) + frontend(:3000)
 │       ├── infrastructure/storage/   # 基础设施层
 │       ├── interfaces/http/          # 接口层
 │       ├── logging/
-│       └── wire/                     # 依赖注入
+│       └── wire/                     # 依赖装配（手写工厂）
 ├── frontend/
 │   ├── Dockerfile
-│   ├── src/
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   ├── services/                 # API 调用层
-│   │   └── types/
-│   └── vite.config.ts
+│   ├── e2e/                        # Playwright 系统 Case、环境与结果
+│   └── src/
+│       ├── components/
+│       ├── hooks/
+│       ├── services/                 # API 调用层
+│       └── types/
 ├── openspec/
 │   ├── config.yaml                   # 项目上下文
+│   ├── schemas/spec-driven-custom/   # 定制 artifact 模板与写作约束
 │   ├── specs/                        # 工程规范
+│   ├── docs/                         # 编排状态与 test-guides 约定
 │   └── changes/_example/             # 格式示例
 └── .github/workflows/ci.yml
 ```
@@ -56,32 +68,32 @@ make dev    # 启动 backend(:8080) + frontend(:3000)
 |---------|-------------|
 | `make dev` | 启动前后端开发服务器 |
 | `make check` | 运行 lint + test + build |
-| `make pipeline-serve` | 启动 Pipeline Dashboard |
-| `make pipeline-status` | 查看 Pipeline 状态 |
 | `make clean` | 清理构建产物 |
 
-## Pipeline Templates
+系统 E2E 的启动方式见 [frontend/e2e/README.md](frontend/e2e/README.md)；它不属于 `make check`。
 
-| Template | Stages |
-|----------|--------|
-| `go-react-fullstack` | propose → test-design → review → **Gate** → implement(BE∥FE) → code-review → **Gate** → test → **Gate** → archive |
-| `backend-only` | propose → review → **Gate** → implement → code-review → **Gate** → test → archive |
-| `hotfix` | implement → code-review → **Gate** → test → archive |
+## Feature Workflow
 
-## OpenSpec Workflow
+功能开发统一走两个编排 Skill：
 
-```
-# 提出变更
-→ AI 在 openspec/changes/{id}/ 下生成 proposal.md + tasks.md
+```text
+$feature-design <change-name>
+  explore（按需）→ propose → design-review → gate-design → write-handoff
 
-# 实现变更
-→ AI 按 tasks.md 逐项实现
-
-# 归档变更
-→ 合并 spec delta，移至 archive/
+$feature-exec <change-name>
+  test-design → implement → code-review → test-run → gate-delivery → archive
 ```
 
-示例格式见 `openspec/changes/_example/`。
+- 设计与执行通过 `openspec/changes/<change-name>/.orchestrator/` 共享状态，契约见 `openspec/docs/orchestrator-state-convention.md`。
+- 用户消息中包含 `trust` 时进入信任模式，Gate 可自动通过；硬条件仍必须满足。
+- 状态只能由 `scripts/orchestrator-state.py` 写入，不手写 JSON。
+
+## OpenSpec
+
+- 变更工件：`proposal.md`、`specs/<capability>/spec.md`、`design.md`、`tasks.md`
+- `design.md` 必填「影响端与验收契约」「实现反模式（SubAgent 必读）」「Review Checklist（本次变更专用）」
+- `tasks.md` 每项任务带 `[L1]/[L2]/[L3]` 复杂度与 `[共享]/[后端]/[前端]/[联调]` 端别
+- 示例格式见 `openspec/changes/_example/`
 
 ## Docker
 

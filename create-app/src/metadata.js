@@ -53,6 +53,14 @@ export async function replaceMetadata(targetDir, inputs) {
     c.replace(/^module\s+.+$/m, `module ${backendModule}`)
   );
 
+  // backend/.golangci.yml 的 module-path 与 local-prefixes 决定 gofumpt / goimports
+  // 的本地包分组；不改会让生成项目把自身 import 当第三方处理。
+  if (currentBackendModule && currentBackendModule !== backendModule) {
+    await updateFile('backend/.golangci.yml', (c) =>
+      c.replaceAll(currentBackendModule, backendModule)
+    );
+  }
+
   // backend/Makefile
   await updateFile('backend/Makefile', (c) =>
     c.replace(/^APP_NAME := .+$/m, `APP_NAME := ${appName}`)

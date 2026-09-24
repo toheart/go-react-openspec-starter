@@ -28,3 +28,6 @@ Thumbs.db
 # Local skill projections generated from .agents/skills
 /.cursor/skills/
 /.claude/skills/
+/create-app/templates/.cursor/skills/
+/create-app/templates/.claude/skills/
+/create-app/templates/.tmpbin/

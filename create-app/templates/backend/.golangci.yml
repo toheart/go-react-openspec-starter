@@ -124,12 +124,12 @@ formatters:
 
   settings:
     gofumpt:
-      module-path: github.com/toheart/alert-demo/backend
+      module-path: github.com/toheart/go-react-openspec-starter/backend
       extra-rules: true
 
     goimports:
       local-prefixes:
-        - github.com/toheart/alert-demo/backend
+        - github.com/toheart/go-react-openspec-starter/backend
 
 issues:
   max-issues-per-linter: 0
