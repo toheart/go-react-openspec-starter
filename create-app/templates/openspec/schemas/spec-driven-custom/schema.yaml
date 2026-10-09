@@ -125,7 +125,7 @@ artifacts:
       P0/P1 scenario needs a user-observable acceptance behavior and a suggested
       minimum test layer chosen from: unit / component / app / api-smoke /
       integration / browser-ui / e2e. Select the layer only - do not name test
-      files. When automation is not yet possible, record the manual or gray
+      files. Mark each acceptance row with priority P0, P1 or P2. When automation is not yet possible, record the manual or gray
       verification approach and the reason.
 
       - **Decisions**: Key technical choices with rationale (why X over Y?).

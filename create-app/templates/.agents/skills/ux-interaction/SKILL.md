@@ -7,7 +7,8 @@ description: B 端管理台 UX 交互与信息架构原则。提供导航设计�
 
 B 端管理台的 UX 交互原则，源自 [Cursor Designer](https://github.com/spencergoldade/cursor-designer) 和 [UI Design Brain](https://github.com/carmahhawwari/ui-design-brain) 的 B 端适配精华。
 
-> 本 Skill 关注"怎么交互"，具体组件怎么写请参考 `antd-design-system` Skill。
+> 本 Skill 关注交互行为。当前模板使用 React 19 与普通 CSS；文中的 antd 组件名只是
+> 已采用该库时的实现选项。默认复用现有组件，仅已采用 antd 时参考 `antd-design-system`。
 
 ## 信息架构
 

@@ -21,7 +21,7 @@
 - 新功能先走 OpenSpec proposal，再开始编码
 - Commit messages follow Conventional Commits format
 - 后端改动提交前 `make check` 必须通过（`fmt + lint + test + build`）
-- 前端改动提交前 `npm run lint` 与 `npm run build` 必须通过
+- 前端改动提交前 `npm run lint`、`npm test` 与 `npm run build` 必须通过
 
 ## Feature Skills
 

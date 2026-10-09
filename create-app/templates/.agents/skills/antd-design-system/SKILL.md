@@ -1,166 +1,36 @@
 ---
 name: antd-design-system
-description: Ant Design B 端管理台设计规范。为使用 antd + React + TypeScript 的企业后台项目提供组件使用规范、布局模式、主题 Token 体系和高频组件最佳实践。当编写或审查前端 UI 代码时自动应用。
+description: 已采用 Ant Design 的 React 管理台组件与主题规范。仅在 frontend/package.json 已声明 antd，或当前设计已明确批准接入 antd 时使用；不适用于默认的普通 CSS 模板。
 ---
 
 # Antd Design System
 
-本项目使用 **Ant Design 6 + React 18 + TypeScript + Vite** 构建企业 B 端管理平台。本 Skill 提供具体落地规范，确保 AI 生成的代码与现有设计体系一致。
+## 适用前提
 
-## 主题 Token
+当前 starter 使用 React 19 + TypeScript + Vite，样式在 `frontend/src/styles/index.css`，
+没有安装 `antd` 或 `@ant-design/icons`，也没有固定的主题目录。
 
-项目主题定义在 `frontend/src/theme/index.ts`：
+使用前先读 `frontend/package.json`、实际的主题装配代码和本次 `design.md`。
+未采用 antd 时跳过本 Skill，沿用现有组件与 CSS；不要为了满足 Skill 自动安装依赖。
+例如默认首页使用 `<button>` 与 CSS class，不改成不存在的 `Button` 或 `ConfigProvider`。
 
-```typescript
-const theme: ThemeConfig = {
-  token: {
-    colorPrimary: "#4f46e5",    // indigo-600
-    borderRadius: 6,
-    colorBgLayout: "#f5f5f5",
-  },
-  components: {
-    Layout: { headerBg: "#1e3050", headerHeight: 48, siderBg: "#fff" },
-    Menu: { itemBorderRadius: 6, itemHeight: 38 },
-  },
-};
-```
+## 已采用 Ant Design 时
 
-**规则**：
-- 所有颜色引用 antd Token 或上述变量，禁止硬编码 `#1890ff` 等旧版默认色
-- 主色 `#4f46e5` 用于主按钮、链接、活跃态；辅助色通过 antd 内置语义色（success/warning/error）
-- 圆角统一 6px，通过 Token 控制
+- 以项目安装版本的 API 为准，不假定 antd 大版本或 React 版本。
+- 通过代码搜索定位现有 `ConfigProvider`、主题 Token 与布局，不假定 `src/theme/index.ts` 存在。
+- 沿用项目已有主色、圆角、字体与间距。简单样式按现有做法写；媒体查询与伪类使用 CSS。
+- 表单通过 `Form.Item` 展示字段错误；提交期间禁用重复提交并显示 loading。
+- 表格按数据量决定固定表头、分页与操作列，不给短列表强加固定布局。
+- Modal/Drawer 关闭后清理状态；错误反馈说明原因与下一步；空状态提供可用操作。
+- 图标复用已安装的图标库，不自动引入第二套库。
+- 保留语义化元素、键盘操作、可见焦点；图标按钮提供 `aria-label`。
 
-## 布局体系
+## 避免
 
-三栏固定布局：`Header(48px) + Sidebar + Content`。
+- 引用代码库中不存在的主题或组件路径。
+- 为一次局部变更替换全局字体、颜色或布局。
+- 为每个操作设置 primary；一个操作区只突出主要动作。
+- 嵌套 Modal 或层层嵌套 Card；复杂操作使用已批准的页面或 Drawer 流程。
 
-```
-┌─────────────────────────────────────────┐
-│  Header (#1e3050, h=48px, z=10)         │
-├────────┬────────────────────────────────┤
-│Sidebar │  Content (padding: 24px)       │
-│(白底)   │  overflow: auto               │
-│        │                                │
-└────────┴────────────────────────────────┘
-```
-
-**规则**：
-- Content 区域 `padding: 24px`，内部组件不再额外加外层 padding
-- 页面标题用 antd `Typography.Title level={4}`，不用裸 `<h1>`
-- 页面间距：标题与内容区 `marginBottom: 16px`
-
-## 组件使用规范
-
-### 高频组件
-
-| 场景 | 组件 | 要求 |
-|------|------|------|
-| 卡片列表 | `Card` + `Row/Col` 或 flex | hoverable 属性；body padding 20px |
-| 数据表格 | `Table` | 固定表头；数字右对齐；操作列固定右侧 |
-| 表单 | `Form` + `Form.Item` | 垂直布局；label 在上；inline 验证 |
-| 弹窗 | `Modal` | 必须有关闭按钮；宽度 520px（默认）或 720px（复杂表单）|
-| 状态标签 | `Tag` | 语义化颜色：success/green、warning/orange、error/red、default/gray |
-| 操作按钮 | `Button` | 每区域最多一个 `type="primary"`；动词开头（"创建"而非"新建按钮"）|
-| 加载态 | `Spin` / `Skeleton` | 页面级用 Spin；列表/卡片用 Skeleton |
-| 空状态 | `Empty` | 配描述文案 + 主操作按钮 |
-| 消息反馈 | `App.useApp()` 的 message/notification | 成功消息 3s 自动消失；错误不自动消失 |
-
-### 图标
-
-使用 `@ant-design/icons`，不引入其他图标库。图标尺寸通过 `style={{ fontSize }}` 控制。
-
-### Tag 颜色规范
-
-```typescript
-// 状态类
-const STATUS_COLORS = {
-  active: "green",
-  pending: "orange",
-  disabled: "default",
-  error: "red",
-} as const;
-
-// 分类类（如 scope）
-const SCOPE_COLORS = {
-  enterprise: "purple",
-  team: "blue",
-  personal: "default",
-} as const;
-```
-
-## 样式方案
-
-项目以 **inline style** 为主，全局样式在 `frontend/src/styles/index.css`。
-
-**规则**：
-- 简单样式用 inline style（与现有代码保持一致）
-- 复杂或复用的样式用 antd `styles` prop（如 `Card` 的 `styles={{ body: { padding: 20 } }}`）
-- 伪类/伪元素/媒体查询写 CSS，不写 inline
-- 禁止引入 CSS-in-JS 库（styled-components / emotion）
-- 禁止引入 Tailwind CSS
-
-### 间距规范
-
-基于 8px 栅格：
-
-| 用途 | 值 |
-|------|-----|
-| 紧凑间距 | 4px |
-| 组件内间距 | 8px |
-| 元素间距 | 12px / 16px |
-| 区块间距 | 24px |
-| 大区块间距 | 32px / 48px |
-
-### 字体规范
-
-```css
-/* 系统字体栈，不引入外部字体 */
-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-
-/* 等宽字体（代码/路径/命令）*/
-font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
-```
-
-| 用途 | 大小 | 字重 |
-|------|------|------|
-| 页面标题 | 20px | 600 |
-| 卡片标题 | 15-16px | 600 |
-| 正文 | 14px | 400 |
-| 辅助文字 | 12-13px | 400 |
-| 标签/Badge | 11-12px | 400 |
-
-### 颜色语义
-
-```typescript
-const COLORS = {
-  textPrimary: "rgba(0,0,0,0.85)",
-  textSecondary: "#64748b",     // slate-500
-  textTertiary: "#94a3b8",      // slate-400
-  bgPage: "#f5f5f5",
-  bgCard: "#fff",
-  bgSubtle: "#f1f5f9",          // slate-100，图标底色等
-  border: "#f0f0f0",
-  primary: "#4f46e5",           // indigo-600
-};
-```
-
-## 反模式
-
-生成 UI 代码时避免：
-
-- **Card 嵌套 Card** — 扁平化层级
-- **每个按钮都 `type="primary"`** — 建立主次层级
-- **Modal 里开 Modal** — 复杂流程用新页面或 Drawer
-- **状态标签用随机颜色** — 严格按语义色
-- **大段 loading 文本** — 用 Skeleton 占位
-- **表格无固定表头** — B 端表格数据多，必须固定
-- **超过 7 个 Tab** — 超出时考虑二级导航或分组
-
-## 参考文件
-
-编写前端代码时，优先参考以下文件了解现有模式：
-- `frontend/src/App.tsx` — 路由结构和布局
-- `frontend/src/theme/index.ts` — 主题配置
-- `frontend/src/styles/index.css` — 全局样式
-- `frontend/src/components/mcp/MCPCard.tsx` — 典型卡片组件
-- `frontend/src/components/common/PageHeader.tsx` — Header 组件
+实际入口从 `frontend/src/App.tsx`、`frontend/src/components/` 和
+`frontend/src/styles/index.css` 开始搜索。主题与组件选择有冲突时返回本次设计，不自行选择。

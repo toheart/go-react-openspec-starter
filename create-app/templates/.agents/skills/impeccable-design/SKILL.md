@@ -7,7 +7,8 @@ description: 框架无关的前端设计语言参考。提供排版、色彩、�
 
 框架无关的设计语言参考，源自 [Impeccable](https://impeccable.style) 和 [UI Design Brain](https://github.com/carmahhawwari/ui-design-brain) 的核心精华，适配 B 端管理台场景。
 
-> 本 Skill 提供"设计原则"，具体到 antd 组件如何落地请参考 `antd-design-system` Skill。
+> 本 Skill 提供设计原则，沿用项目已有字体、颜色与组件。只有已采用 antd 的项目才参考
+> `antd-design-system`；默认模板使用 React 19 与普通 CSS，不因本 Skill 引入组件库。
 
 ## 排版
 

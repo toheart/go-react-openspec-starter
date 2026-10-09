@@ -266,6 +266,8 @@ def sync_handoff_from_execution(change_name: str, execution_state: dict[str, Any
     if not path.exists():
         return
     handoff = load_json(path)
+    if handoff.get("status") in {"draft", "needs_design_revision"}:
+        return
     if execution_state.get("status") == "completed":
         target_status = "completed"
     else:
@@ -278,6 +280,8 @@ def sync_handoff_from_execution(change_name: str, execution_state: dict[str, Any
 
 def init_state_command(args: argparse.Namespace) -> None:
     role = args.role
+    if role == "execution":
+        validate_execution_input(args.change_name)
     data = ensure_state(role, args.change_name, trust=args.trust, force=args.force)
     if role == "execution":
         sync_handoff_from_execution(args.change_name, data)
@@ -291,6 +295,161 @@ def init_state_command(args: argparse.Namespace) -> None:
     )
 
 
+def read_artifact(change_name: str, relative_path: str) -> str:
+    path = change_dir(change_name) / relative_path
+    if not path.is_file():
+        fail(f"missing artifact: {relative_path}")
+    content = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"), flags=re.S).strip()
+    if not content:
+        fail(f"empty artifact: {relative_path}")
+    return content
+
+
+def table_rows(content: str, first_header: str) -> list[dict[str, str]]:
+    """读取契约中的 Markdown 表；支持单元格内转义的竖线。"""
+    headers: list[str] = []
+    rows: list[dict[str, str]] = []
+    for line in content.splitlines():
+        if not line.strip().startswith("|"):
+            headers = []
+            continue
+        cells = [cell.strip().strip("`") for cell in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if cells and cells[0] == first_header:
+            headers = cells
+        elif headers and cells and not all(re.fullmatch(r":?-+:?", cell) for cell in cells):
+            if len(cells) != len(headers):
+                fail(f"malformed table row: {line}")
+            rows.append(dict(zip(headers, cells)))
+    return rows
+
+
+def require_predecessors(role: str, data: dict[str, Any], stage: str) -> None:
+    for predecessor in ROLE_CONFIG[role]["stages"][:ROLE_CONFIG[role]["stages"].index(stage)]:
+        status = data["stages"].get(predecessor)
+        if status != "completed" and not (predecessor == "explore" and status == "skipped"):
+            fail(f"{stage} requires completed stage: {predecessor}")
+
+
+def validate_design_artifacts(change_name: str) -> None:
+    for name in REQUIRED_HANDOFF_ARTIFACTS:
+        read_artifact(change_name, name)
+    design = read_artifact(change_name, "design.md")
+    for heading in ["影响端与验收契约", "实现反模式（SubAgent 必读）", "Review Checklist（本次变更专用）", "错误响应契约"]:
+        section = re.search(rf"^## {re.escape(heading)}[^\n]*\n(.*?)(?=^## |\Z)", design, re.M | re.S)
+        if section is None or not section.group(1).strip():
+            fail(f"design.md requires populated section: {heading}")
+    scenarios = table_rows(design, "场景 ID")
+    if not scenarios or any(not row.get("验收行为（用户可观察）") for row in scenarios):
+        fail("design.md requires observable acceptance scenarios")
+    review = read_artifact(change_name, ".orchestrator/design-review.md")
+    if not re.search(r"结论\s*[:：]\s*APPROVE\b", review):
+        fail("design review must conclude APPROVE")
+
+
+def validate_design_ready(change_name: str) -> None:
+    data = load_json(state_path("design", change_name))
+    require_predecessors("design", data, "write-handoff")
+    if not any(item.get("gate") == "gate-design" and item.get("result") == "passed" for item in data.get("gate_decisions", [])):
+        fail("handoff requires a passed design gate decision")
+    validate_design_artifacts(change_name)
+
+
+def validate_delivery(change_name: str) -> None:
+    validate_execution_input(change_name)
+    for name in ["tasks.md", "design.md"]:
+        content = read_artifact(change_name, name)
+        if name == "design.md":
+            content = content.split("## Review Checklist（本次变更专用）", 1)[1].split("\n## ", 1)[0]
+        if not re.search(r"^- \[[xX]\]", content, re.M) or re.search(r"^- \[ \]", content, re.M):
+            fail(f"incomplete checklist: {name}")
+
+    evidence = read_artifact(change_name, ".orchestrator/test-evidence.md")
+    mapping = table_rows(evidence.split("## 分层结果", 1)[0], "场景 ID")
+    required = [row for row in mapping if row.get("Required/Optional") == "Required" and row.get("执行通道") == "change-gate"]
+    if not required:
+        fail("delivery requires at least one change-gate Required test")
+    for row in required:
+        if row.get("状态") != "PASS":
+            fail(f"required test is not PASS: {row.get('场景 ID')}")
+        if row.get("层级") in {"browser-ui", "e2e"}:
+            fail("browser-ui/e2e cannot be used as change-gate proof")
+        if not row.get("计划命令") or not row.get("独有证明 / 运行依赖"):
+            fail("required test needs a command and distinct proof")
+        # 交付时测试文件必须已经存在，不能仍是写作任务。
+        for test_path in row.get("测试文件/任务", "").split(","):
+            path = (REPO_ROOT / test_path.strip().strip("`")).resolve()
+            if not path.is_relative_to(REPO_ROOT.resolve()) or not path.is_file():
+                fail(f"missing required test file: {test_path}")
+
+    acceptance = table_rows(read_artifact(change_name, "design.md"), "场景 ID")
+    scenarios = {row["场景 ID"] for row in acceptance}
+    mapped = {row.get("场景 ID") for row in mapping}
+    if scenarios - mapped:
+        fail(f"unmapped acceptance scenarios: {sorted(scenarios - mapped)}")
+    waiver_section = evidence.split("## Waiver 与遗留风险", 1)[-1] if "## Waiver 与遗留风险" in evidence else ""
+    waivers = table_rows(waiver_section, "场景 ID")
+    for row in waivers:
+        if not all(row.get(field) for field in ["原因", "替代验证", "批准/确认", "遗留风险"]) or row.get("替代验证结果") != "PASS":
+            fail("waiver requires substitute verification, approval and residual risk")
+    covered = {row.get("场景 ID") for row in required} | {row.get("场景 ID") for row in waivers}
+    # 旧验收矩阵未标注优先级时按 P1 校验，避免缺省字段绕过门禁。
+    for row in acceptance:
+        priority = row.get("优先级", "P1")
+        if priority not in {"P0", "P1", "P2"}:
+            fail("acceptance priority must be P0, P1 or P2")
+        if priority != "P2" and row["场景 ID"] not in covered:
+            fail("P0/P1 scenarios require change-gate proof or an approved waiver")
+
+    results = table_rows(evidence, "层级")
+    if not results:
+        fail("missing layer results")
+    def layer_key(label: str) -> str:
+        return label.lower().removeprefix("frontend ").removeprefix("backend ").replace("system e2e", "e2e").replace("browser ui", "browser-ui").replace("api smoke", "api-smoke")
+
+    actual: dict[str, dict[str, int]] = {}
+    for row in results:
+        try:
+            counts = {key: int(row[key]) for key in ["Required", "Executed", "PASS", "FAIL", "SKIP", "NOT_RUN"]}
+        except (KeyError, ValueError):
+            fail("invalid layer result counts")
+        if min(counts.values()) < 0 or counts["Executed"] != counts["PASS"] + counts["FAIL"] + counts["SKIP"]:
+            fail("inconsistent layer result counts")
+        if not row.get("命令") or not row.get("环境"):
+            fail("layer results require actual command and environment")
+        key = layer_key(row["层级"])
+        total = actual.setdefault(key, {field: 0 for field in counts})
+        for field, count in counts.items():
+            total[field] += count
+    expected: dict[str, dict[str, int]] = {}
+    for row in mapping:
+        key = layer_key(row.get("层级", ""))
+        status = row.get("状态")
+        if key not in {"unit", "component", "app", "api-smoke", "integration", "browser-ui", "e2e"} or status not in {"PASS", "FAIL", "SKIP", "NOT_RUN"}:
+            fail("invalid mapping layer or result")
+        if row.get("Required/Optional") not in {"Required", "Optional"} or row.get("执行通道") not in {"change-gate", "on-demand-browser", "on-demand-system"}:
+            fail("invalid mapping requirement or execution channel")
+        total = expected.setdefault(key, {field: 0 for field in ["Required", "Executed", "PASS", "FAIL", "SKIP", "NOT_RUN"]})
+        total["Required"] += row["Required/Optional"] == "Required"
+        total["Executed"] += status != "NOT_RUN"
+        total[status] += 1
+    if actual != expected:
+        fail("layer result counts do not match scenario mapping")
+
+
+def validate_execution_input(change_name: str) -> None:
+    validate_design_ready(change_name)
+    design = load_json(state_path("design", change_name))
+    handoff = load_json(handoff_path(change_name))
+    if design["stages"].get("write-handoff") != "completed":
+        fail("execution requires completed write-handoff")
+    if handoff.get("change_name") != change_name or handoff.get("design_gate_passed") is not True:
+        fail("invalid design handoff")
+    if handoff.get("status") not in {"design_ready", "execution_in_progress", "completed"}:
+        fail("handoff is not ready for execution")
+    if set(handoff.get("required_artifacts", [])) != REQUIRED_HANDOFF_ARTIFACTS:
+        fail("handoff must require exactly proposal.md, design.md and tasks.md")
+
+
 def set_stage_command(args: argparse.Namespace) -> None:
     role = args.role
     ensure_role(role)
@@ -299,6 +458,22 @@ def set_stage_command(args: argparse.Namespace) -> None:
         fail(f"invalid stage status: {args.status}")
 
     data = ensure_state(role, args.change_name, trust=args.trust)
+
+    if data.get("requires_confirmation") and args.status in {"active", "completed"}:
+        if not args.resume_confirmed or args.status != "active" or not args.reason:
+            fail("paused failure requires --resume-confirmed and --reason to activate a stage")
+    if args.stage.startswith("gate-") and args.status in {"completed", "skipped"}:
+        fail("gate decisions must use set-gate; gates cannot be skipped")
+    if args.status == "skipped" and args.stage != "explore":
+        fail("only explore may be skipped")
+    if args.status in {"active", "completed"}:
+        require_predecessors(role, data, args.stage)
+        if role == "execution":
+            validate_execution_input(args.change_name)
+    if args.stage == "write-handoff" and args.status == "completed":
+        fail("handoff completion must use write-handoff")
+    if role == "execution" and args.stage == "archive" and args.status in {"active", "completed"}:
+        validate_delivery(args.change_name)
 
     if args.status == "active":
         # 激活某阶段时，把其他 active 阶段和它下游已结束的阶段重置为 pending，
@@ -315,9 +490,19 @@ def set_stage_command(args: argparse.Namespace) -> None:
                 data["stages"][stage] = "pending"
         data["stages"][args.stage] = args.status
         data["current_stage"] = args.stage
+        if data.get("requires_confirmation"):
+            data["resume_decision"] = {"reason": args.reason, "recorded_at": now_iso()}
         data["requires_confirmation"] = False
+        data["gate_decisions"] = [item for item in data.get("gate_decisions", []) if item.get("gate") in stage_order and stage_order.index(item["gate"]) < target_index]
+        if role == "design" and handoff_path(args.change_name).exists():
+            handoff = load_json(handoff_path(args.change_name))
+            handoff.update(status="needs_design_revision", design_gate_passed=False)
+            atomic_write_json(handoff_path(args.change_name), handoff)
     else:
         data["stages"][args.stage] = args.status
+
+    if args.overall_status == "completed" and recompute_overall_status(data) != "completed":
+        fail("overall completion requires every mandatory stage to be completed")
 
     if args.overall_status == "paused":
         if not args.failure_class or not args.reason:
@@ -369,16 +554,30 @@ def set_gate_command(args: argparse.Namespace) -> None:
     role = args.role
     ensure_role(role)
     ensure_stage(role, args.gate)
+    if not args.gate.startswith("gate-") or args.result == "skipped":
+        fail("set-gate requires a gate stage and gates cannot be skipped")
     if args.result not in GATE_RESULTS:
         fail(f"invalid gate result: {args.result}")
 
     data = ensure_state(role, args.change_name, trust=args.trust)
+    if args.result == "passed":
+        if not data.get("trust") and not args.confirmed:
+            fail("non-trust gate requires --confirmed after explicit user approval")
+        require_predecessors(role, data, args.gate)
+        if data.get("requires_confirmation"):
+            fail("paused failure must be resolved before passing a gate")
+        if role == "design":
+            validate_design_artifacts(args.change_name)
+        else:
+            validate_delivery(args.change_name)
     gate_history = data.setdefault("gate_decisions", [])
     gate_history = [item for item in gate_history if item.get("gate") != args.gate]
     record: dict[str, Any] = {
         "gate": args.gate,
         "result": args.result,
         "decided_at": now_iso(),
+        "confirmed": args.confirmed,
+        "trust": bool(data.get("trust")),
     }
     if args.reason:
         record["reason"] = args.reason
@@ -406,6 +605,7 @@ def set_gate_command(args: argparse.Namespace) -> None:
         if handoff_file.exists():
             handoff = load_json(handoff_file)
             handoff["status"] = "needs_design_revision"
+            handoff["design_gate_passed"] = False
             handoff["updated_at"] = now_iso()
             atomic_write_json(handoff_file, handoff)
 
@@ -422,12 +622,12 @@ def set_gate_command(args: argparse.Namespace) -> None:
 
 def write_handoff_command(args: argparse.Namespace) -> None:
     ensure_state("design", args.change_name, trust=args.trust)
+    validate_design_ready(args.change_name)
     optional_artifacts = args.optional or []
     required_artifacts = args.required or ["proposal.md", "design.md", "tasks.md"]
 
-    missing = sorted(REQUIRED_HANDOFF_ARTIFACTS - set(required_artifacts))
-    if missing:
-        fail(f"handoff must require artifacts: {missing}")
+    if set(required_artifacts) != REQUIRED_HANDOFF_ARTIFACTS:
+        fail("handoff must require exactly proposal.md, design.md and tasks.md")
 
     forbidden_optional = sorted(
         FORBIDDEN_HANDOFF_OPTIONAL_ARTIFACTS
@@ -435,6 +635,8 @@ def write_handoff_command(args: argparse.Namespace) -> None:
     )
     if forbidden_optional:
         fail(f"handoff optional artifacts contain deprecated files: {forbidden_optional}")
+    if args.status == "design_ready" and not args.design_gate_passed:
+        fail("design_ready handoff requires design_gate_passed=true")
 
     payload = {
         "schema_version": CURRENT_SCHEMA_VERSION,
@@ -488,12 +690,13 @@ def validate_handoff_command(args: argparse.Namespace) -> None:
 
     if handoff.get("design_gate_passed") is not True:
         errors.append("design_gate_passed must be true")
+    if handoff.get("change_name") != args.change_name:
+        errors.append("handoff change_name mismatch")
+    if set(handoff.get("required_artifacts", [])) != REQUIRED_HANDOFF_ARTIFACTS:
+        errors.append("handoff must require exactly proposal.md, design.md and tasks.md")
 
     if args.check_artifacts:
-        root = change_dir(args.change_name)
-        for relative_path in handoff.get("required_artifacts", []):
-            if not (root / relative_path).exists():
-                errors.append(f"missing required artifact: {relative_path}")
+        validate_execution_input(args.change_name)
 
     if errors:
         for item in errors:
@@ -541,6 +744,22 @@ def validate_pipeline_structure_command(args: argparse.Namespace) -> None:
         execution_file = state_path("execution", args.change_name)
         if execution_file.exists():
             compare_stage_keys("execution", load_json(execution_file), errors)
+
+        for role in ROLE_CONFIG:
+            path = state_path(role, args.change_name)
+            if not path.exists():
+                continue
+            data = load_json(path)
+            gate = "gate-design" if role == "design" else "gate-delivery"
+            if data.get("stages", {}).get(gate) == "completed":
+                try:
+                    require_predecessors(role, data, gate)
+                    if role == "design":
+                        validate_design_artifacts(args.change_name)
+                    else:
+                        validate_delivery(args.change_name)
+                except SystemExit:
+                    errors.append(f"invalid completed gate: {gate}")
 
         handoff_file = handoff_path(args.change_name)
         if handoff_file.exists():
@@ -611,6 +830,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     set_stage.add_argument("--failure-class", choices=sorted(FAILURE_CLASSES))
     set_stage.add_argument("--reason")
+    set_stage.add_argument("--resume-confirmed", action="store_true")
     set_stage.add_argument("--trust", action="store_true")
     set_stage.set_defaults(handler=set_stage_command)
 
@@ -620,6 +840,7 @@ def build_parser() -> argparse.ArgumentParser:
     set_gate.add_argument("gate")
     set_gate.add_argument("result", choices=sorted(GATE_RESULTS))
     set_gate.add_argument("--reason")
+    set_gate.add_argument("--confirmed", action="store_true")
     set_gate.add_argument("--trust", action="store_true")
     set_gate.set_defaults(handler=set_gate_command)
 

@@ -12,7 +12,7 @@ dev-frontend:
 
 check:
 	@cd backend && make check
-	@cd frontend && npm run lint && npm run build
+	@cd frontend && npm run lint && npm test && npm run build
 
 clean:
 	@rm -rf backend/bin frontend/dist

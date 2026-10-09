@@ -343,119 +343,19 @@ func TestServerHealthz(t *testing.T) {
 
 ## React / TypeScript 测试
 
-### 当前状态
+### 当前运行器
 
-`frontend/package.json` 的 `scripts` 只有 `dev`、`build`（`tsc && vite build`）、`preview`、
-`lint`；`devDependencies` 中只有 TypeScript、Vite、ESLint 相关、`@vitejs/plugin-react` 与
-`@types`。没有 `test` 脚本，没有 vitest、jest、jsdom 或 `@testing-library/*`。
+模板已接入 Vitest + jsdom + React Testing Library，`npm test` 单次执行，
+`npm run test:watch` 进入监听。测试位于 `src/**/*.test.ts` 与 `src/**/*.test.tsx`，
+`vitest.config.ts` 通过 `mergeConfig` 继承 Vite 配置，仅收集 `src/` 内的低层测试，
+不收集 `e2e/` 的 Playwright Case。
 
-由此得到：
+`src/test/setup.ts` 加载 jest-dom matcher 并在每个测试后清理 DOM。测试显式导入
+`describe`、`it`、`expect` 等 Vitest API，不开启全局测试变量。
 
-- `cd frontend && npm test -- <files>` 当前不可用，npm 会报缺少 script。
-- 前端 `unit` 与 `component` 两层没有可执行运行器，只能登记为 waiver，并写明替代验证，例如
-  `npm run build` 的类型检查、`npm run lint`、手工浏览器验证，或转 `browser-ui` 按需通道。
-- 这两层不得登记为 `change-gate` 必测。在 `.orchestrator/test-evidence.md` 中状态保持
-  `NOT_RUN` 或 waiver，不能写成 PASS。
-
-### 接入 Vitest + React Testing Library 的最小步骤
-
-1. 安装开发依赖：
-
-```bash
-cd frontend
-npm install -D vitest jsdom @testing-library/react @testing-library/dom \
-  @testing-library/jest-dom @testing-library/user-event
-```
-
-`@testing-library/react` v16 将 `@testing-library/dom` 作为 peer 依赖，需要显式安装。需要覆盖率时
-再加 `@vitest/coverage-v8`。
-
-2. 在 `frontend/package.json` 增加 script：
-
-```json
-{
-  "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
-  }
-}
-```
-
-`test` 使用 `vitest run`（单次执行），因此 `npm test -- src/hooks/useApi.test.ts` 等价于
-`vitest run src/hooks/useApi.test.ts`，与分层默认命令 `cd frontend && npm test -- <files>` 对齐。
-
-3. 配置运行环境。两种做法选一种：
-
-做法 A（改动最少）：扩展现有 `vite.config.ts`，继续复用 `@vitejs/plugin-react`。
-
-```ts
-/// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 3000,
-    proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
-      '/healthz': { target: 'http://localhost:8080', changeOrigin: true },
-    },
-  },
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-  },
-});
-```
-
-做法 B：新建 `vitest.config.ts`，用 `mergeConfig` 继承 `vite.config.ts`。
-
-```ts
-import { defineConfig, mergeConfig } from 'vitest/config';
-import viteConfig from './vite.config';
-
-export default mergeConfig(
-  viteConfig,
-  defineConfig({
-    test: {
-      environment: 'jsdom',
-      setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    },
-  }),
-);
-```
-
-一旦存在 `vitest.config.ts`，Vitest 不再读取 `vite.config.ts`。做法 B 必须用 `mergeConfig` 显式继承，
-否则 `@vitejs/plugin-react` 不生效，JSX 转换会失败。需要为测试单独调整代理或插件配置时用做法 B，
-否则用做法 A。
-
-4. 新增 `frontend/src/test/setup.ts`：
-
-```ts
-import '@testing-library/jest-dom/vitest';
-```
-
-`src/test/` 在 `tsconfig.json` 的 `include: ["src"]` 范围内，jest-dom 的 matcher 类型扩展对
-`tsc` 可见，不需要改 `tsconfig.json`。测试文件同样在 `include` 范围内，因此 `npm run build` 里的
-`tsc` 会一并类型检查测试文件，测试文件类型错误会阻断构建。
-
-5. 把 `npm test` 纳入前端改动的前置检查，与 `npm run lint`、`npm run build` 并列。
-
-不使用 Vitest 的 `globals: true`，测试文件显式 `import { describe, it, expect } from 'vitest'`，
-避免修改 `tsconfig.json` 的 `types` 字段（该字段一旦设置会限制 `@types` 的自动引入范围）。
-
-### 接入前后的分层影响
-
-| 层级 | 接入前 | 接入后 |
-|---|---|---|
-| `unit`（前端部分） | 无运行器，只能 waiver，替代验证为 `npm run build` 的类型检查与人工验证 | `cd frontend && npm test -- <files>`，可登记 `change-gate` 必测 |
-| `component` | 同上 | `cd frontend && npm test -- <files>`；命中 React 必选触发器时为必测 |
-| `unit`（后端部分）、`app`、`api-smoke`、`integration` | `go test` 可用，不受影响 | 不变 |
-| `browser-ui`、`e2e` | 按需通道 | 不变 |
+前端 unit/component 可以登记为 `change-gate` Required；移除或替换运行器的项目仍须
+先检查实际入口。没有运行器时登记 waiver、已执行的替代验证和遗留风险，不写成 PASS。
+例如首页组件测试 Mock 服务层数据，证明展示与失败重试；它不证明真实 HTTP 或后端链路。
 
 ## 运行方式
 
@@ -498,8 +398,8 @@ cd frontend
 npm run lint
 npm run build
 
-# 接入 Vitest 之后可用
-npm test -- src/hooks/useApi.test.ts
+npm test
+npm test -- src/components/Home.test.tsx
 npm run test:watch
 ```
 

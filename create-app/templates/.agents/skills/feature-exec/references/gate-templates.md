@@ -72,3 +72,12 @@ python scripts/orchestrator-state.py set-stage execution <change-name> <failed-s
 
 选择 1 后只激活明确的目标阶段，并把其下游阶段重置为 `pending`；选择 2 或 3 时保持 `paused`，
 不得进入 `gate-delivery` 或 `archive`。
+
+用户选择继续后使用：
+
+```bash
+python scripts/orchestrator-state.py set-stage execution <change-name> <target-stage> active \
+  --resume-confirmed --reason "<用户确认与本轮修复范围>"
+```
+
+脚本拒绝在缺少上述确认记录时清除 `requires_confirmation`；`trust` 不绕过失败暂停。

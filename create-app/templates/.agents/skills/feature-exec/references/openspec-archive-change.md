@@ -29,7 +29,9 @@ openspec status --change "<change-name>" --json
 优先使用 OpenSpec CLI：
 
 ```bash
+python scripts/orchestrator-state.py set-stage execution <change-name> archive active
 openspec archive <change-name> --yes
+python scripts/orchestrator-state.py set-stage execution <change-name> archive completed
 ```
 
 `openspec archive` 会把 `openspec/changes/<change-name>/` 移到

@@ -62,7 +62,7 @@ python scripts/orchestrator-state.py set-stage execution <change-name> <stage> f
 python scripts/orchestrator-state.py set-stage execution <change-name> <stage> skipped
 python scripts/orchestrator-state.py set-stage execution <change-name> <stage> failed \
   --overall-status paused --failure-class <business|test_asset|environment|fixture> --reason "<summary>"
-python scripts/orchestrator-state.py set-gate execution <change-name> gate-delivery passed --reason "<summary>"
+python scripts/orchestrator-state.py set-gate execution <change-name> gate-delivery passed --confirmed --reason "<summary>"
 python scripts/orchestrator-state.py set-gate execution <change-name> gate-delivery failed --reason "<summary>"
 ```
 
@@ -89,6 +89,8 @@ python scripts/orchestrator-state.py set-gate execution <change-name> gate-deliv
 
 - `execution-state.json` 中 `trust == true`
 - 用户当前消息明确包含对该 Gate 的通过确认
+
+非 trust 模式写入 passed 时带 `--confirmed`，仅用于记录已获得的明确用户确认；不得自行模拟确认。
 
 如果只是构建通过或测试通过，但用户没有明确确认，仍然必须停在 Gate 摘要处。**信任模式也必须满足全部硬条件**：存在 `change-gate` Required 的 FAIL / SKIP / NOT_RUN 时，只能失败。
 
@@ -158,8 +160,8 @@ openspec/changes/<change-name>/test-guides/e2e.md
 
 - 每个实现任务关联 AS 场景和 Required 测试。
 - `Backend Tasks` 只由后端消费，`Frontend Tasks` 只由前端消费。
-- unit / component 尽量按「测试失败 → 最小实现 → 测试通过」推进；无法先写完整测试时，
-  先建最小接口骨架，再形成可观察的失败。
+- 后端 domain/application 与前端自定义 hook 按「测试失败 → 最小实现 → 测试通过」推进。
+- 前端组件先稳定用户可观察的行为契约，再补齐 component 测试；缺陷修复先写复现测试。
 - App / API / Integration 可在主体接口稳定后补齐，属于 implement 完成条件；按需的
   Browser UI / E2E 只需先有测试资产与运行计划，执行由对应通道触发。
 - Implementer 必须回报业务文件、测试文件、命令、Red/Green 或无法获得 Red 的原因。
@@ -188,6 +190,7 @@ Reviewer 除常规审查外，必须验证：
   表单与弹窗状态、受控组件语义。
 - 后端重点检查状态机、权限、幂等、部分成功、重试恢复、回滚实际状态与外部契约。
 - 逐条核对 `design.md` 的「Review Checklist（本次变更专用）」。
+- 主流程依据审查证据把已通过项标为 `[x]`；未通过项保持 `[ ]`，不得仅为通过脚本而勾选。
 - Required 场景无有效测试、仅有 snapshot，或 Mock 改变了真实行为时，返回 `implement`，不进入 `test-run`。
 - 后端变更必须执行 ```cd backend && make lint```；**本次变更新增的 lint 问题一律为阻断项**，
   必须返回 `implement` 修复后重新审查。不得因问题属于复杂度、风格或可维护性类别而降级为提示。
@@ -253,6 +256,8 @@ python scripts/orchestrator-state.py set-stage execution <change-name> <failed-s
 脚本会持久化 `failure_cycle`、`last_failure` 与 `requires_confirmation=true`。随后按
 `references/gate-templates.md` 汇总并等待用户选择「继续修复 / 暂缓外部测试 / 停止」。
 确认前不得继续实现、复审或重跑。
+
+用户明确选择继续后，激活目标阶段时必须带 `--resume-confirmed --reason "<确认与修复范围>"`。
 
 ### 6. gate-delivery
 

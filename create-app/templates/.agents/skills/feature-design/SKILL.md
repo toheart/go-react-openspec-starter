@@ -52,7 +52,7 @@ python scripts/orchestrator-state.py set-stage design <change-name> <stage> acti
 python scripts/orchestrator-state.py set-stage design <change-name> <stage> completed
 python scripts/orchestrator-state.py set-stage design <change-name> <stage> failed --overall-status failed
 python scripts/orchestrator-state.py set-stage design <change-name> <stage> skipped
-python scripts/orchestrator-state.py set-gate design <change-name> gate-design passed --reason "<summary>"
+python scripts/orchestrator-state.py set-gate design <change-name> gate-design passed --confirmed --reason "<summary>"
 python scripts/orchestrator-state.py set-gate design <change-name> gate-design failed --reason "<summary>"
 ```
 
@@ -98,9 +98,9 @@ affected_ends:
   external_systems: []
 ```
 
-| 场景 ID | 验收行为（用户可观察） | 影响端 | 建议最低测试层 |
-|---|---|---|---|
-| AS-1 | | | unit / component / app / api-smoke / integration / browser-ui / e2e |
+| 场景 ID | 优先级 | 验收行为（用户可观察） | 影响端 | 建议最低测试层 |
+|---|---|---|---|---|
+| AS-1 | P1 | | | unit / component / app / api-smoke / integration / browser-ui / e2e |
 
 - 这里只选择建议层级，不写具体测试文件。
 - P0/P1 场景不得没有验收行为；暂时无法自动化时必须标出人工/灰度验证方式和原因。
@@ -135,7 +135,8 @@ openspec/changes/<change-name>/design.md 中的「错误响应契约（design-re
 
 - 非信任模式：输出通过、修改、停止三个选项后**停止本轮响应**，等待用户确认。
 - 信任模式：无 BLOCKER 时输出 `[信任通过]` 与理由，调用 `set-gate design <change-name> gate-design passed` 后继续。
-- 用户明确通过后调用 `set-gate design <change-name> gate-design passed --reason "<summary>"`。
+- 用户明确通过后调用 `set-gate design <change-name> gate-design passed --confirmed --reason "<summary>"`。
+- `--confirmed` 只表示已获得本 Gate 的明确用户确认，不用于模拟确认。trust 模式无需此标记，硬条件仍校验。
 
 ### 6. write-handoff
 
