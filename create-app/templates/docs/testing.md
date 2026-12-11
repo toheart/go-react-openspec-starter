@@ -276,7 +276,7 @@ func newTestServer(t *testing.T) *Server {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service := appsample.NewService(memory.NewSampleRepository())
 
-	server := New(cfg, logger, handler.NewSampleHandler(service))
+	server := New(cfg, logger, handler.NewSampleHandler(service, logger))
 
 	t.Cleanup(func() {
 		if err := server.Shutdown(context.Background()); err != nil {

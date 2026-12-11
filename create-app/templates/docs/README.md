@@ -2,14 +2,12 @@
 
 本目录是生成项目的约定文档入口。
 
-## 工程规范（从 `go-react-codestyle` 复制）
+## 工程规范真相源
 
-- `go-style.md`
-- `typescript-style.md`
-- `api-conventions.md`
-- `testing.md`
-
-以这四份文档作为后端、前端、API 与测试工作的默认实现规则。
+- Go 编码、日志、错误处理：`openspec/specs/backend-go-style/spec.md`（编码硬约束与范例索引见 `backend/AGENTS.md`，快速导览见 `docs/go-style.md`）
+- HTTP API 契约：`openspec/specs/api-conventions/spec.md`（快速导览见 `docs/api-conventions.md`）
+- TypeScript/React：`openspec/specs/frontend-typescript-style/spec.md`（导览见 `docs/typescript-style.md`）
+- 测试规范：`openspec/specs/testing-standards/spec.md` 与 `docs/testing.md`
 
 ## 领域与流程
 
@@ -23,7 +21,7 @@
 
 ## 相关目录
 
-- `openspec/specs/`：OpenSpec 形式的工程规范
+- `openspec/specs/`：OpenSpec 形式的工程规范（唯一真相源）
 - `openspec/docs/`：编排状态约定与 test-guides 约定
 - `.agents/skills/`：Skill 源目录
 - `frontend/e2e/README.md`：系统 E2E 的按需运行入口与环境配置

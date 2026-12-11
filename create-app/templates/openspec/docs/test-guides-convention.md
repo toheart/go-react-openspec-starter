@@ -45,6 +45,8 @@ openspec/changes/<change-name>/
 - 分层前确认该层有可执行运行器。后端默认有 `go test`；前端要读 `frontend/package.json`
   的 `scripts.test`。没有运行器时该层只能登记为 waiver。
 
+主流程在 `test-evidence.md` 按场景 ID 记录直接、复用、独立审阅或返回设计。参见 [分流规则](../../.agents/skills/test-design/SKILL.md#逐场景分流) 和 [证据表](../../.agents/skills/feature-exec/references/delivery-contract.md)。独立审阅只读，场景预期及测试层由主流程定稿。
+
 ## 通用格式
 
 每个 guide 包含：

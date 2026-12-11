@@ -14,6 +14,7 @@ linters:
     - depguard
     - errcheck
     - errorlint
+    - forbidigo
     - funlen
     - gocognit
     - gocritic
@@ -56,13 +57,52 @@ linters:
             - pkg: io/ioutil
               desc: deprecated since Go 1.16
             - pkg: github.com/sirupsen/logrus
-              desc: use internal/logging based on slog
+              desc: use injected *slog.Logger built by internal/logging.New
             - pkg: go.uber.org/zap
-              desc: use internal/logging based on slog
+              desc: use injected *slog.Logger built by internal/logging.New
+
+        domain_layer:
+          files:
+            - "**/internal/domain/**/*.go"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/toheart/go-react-openspec-starter/backend/internal/application
+              desc: domain layer must not depend on application layer (DDD)
+            - pkg: github.com/toheart/go-react-openspec-starter/backend/internal/interfaces
+              desc: domain layer must not depend on interfaces layer (DDD)
+            - pkg: github.com/toheart/go-react-openspec-starter/backend/internal/infrastructure
+              desc: domain layer must not depend on infrastructure layer (DDD)
+            - pkg: github.com/toheart/go-react-openspec-starter/backend/internal/wire
+              desc: domain layer must not depend on wire package (DDD)
+            - pkg: net/http
+              desc: domain layer must not depend on HTTP transport details
+
+        application_layer:
+          files:
+            - "**/internal/application/**/*.go"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/toheart/go-react-openspec-starter/backend/internal/interfaces
+              desc: application layer must not depend on interfaces layer (DDD)
+            - pkg: github.com/toheart/go-react-openspec-starter/backend/internal/infrastructure
+              desc: application layer must depend on domain interfaces, not infrastructure (DDD)
+            - pkg: github.com/toheart/go-react-openspec-starter/backend/internal/wire
+              desc: application layer must not depend on wire package (DDD)
+            - pkg: net/http
+              desc: application layer must not depend on HTTP transport details
 
     errcheck:
       check-type-assertions: true
       check-blank: true
+
+    forbidigo:
+      forbid:
+        - pattern: ^fmt\.Print.*$
+          msg: use injected *slog.Logger instead of fmt.Print*
+        - pattern: ^log\.(Print|Fatal|Panic|Output|Set).*$
+          msg: use injected *slog.Logger instead of stdlib log
+        - pattern: ^os\.Getenv$
+          msg: read configuration through conf.Config instead of os.Getenv
 
     funlen:
       lines: 80
@@ -111,6 +151,7 @@ linters:
       - path: _test\.go
         linters:
           - cyclop
+          - forbidigo
           - funlen
           - gocognit
           - gosec

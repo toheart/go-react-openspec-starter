@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"net/http"
+	"log/slog"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,10 +11,11 @@ import (
 
 type SampleHandler struct {
 	service *appsample.Service
+	logger  *slog.Logger
 }
 
-func NewSampleHandler(service *appsample.Service) *SampleHandler {
-	return &SampleHandler{service: service}
+func NewSampleHandler(service *appsample.Service, logger *slog.Logger) *SampleHandler {
+	return &SampleHandler{service: service, logger: logger}
 }
 
 func (h *SampleHandler) RegisterRoutes(router *gin.RouterGroup) {
@@ -24,7 +25,8 @@ func (h *SampleHandler) RegisterRoutes(router *gin.RouterGroup) {
 func (h *SampleHandler) List(c *gin.Context) {
 	items, err := h.service.List(c.Request.Context())
 	if err != nil {
-		response.Error(c, http.StatusInternalServerError, 500001, "failed to list sample items")
+		h.logger.ErrorContext(c.Request.Context(), "failed to list sample items", "error", err)
+		response.Error(c, response.Internal)
 		return
 	}
 

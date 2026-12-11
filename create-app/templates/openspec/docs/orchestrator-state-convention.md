@@ -39,6 +39,8 @@ openspec/changes/<change-name>/.orchestrator/
 - `design-review.md`：架构级方案评审报告
 - `test-evidence.md`：场景映射、分层结果、Red/Green 证据与 waiver
 
+完成 test-design 时，set-stage 核对场景映射和逐场景分流表。待业务裁定、缺少复用依据或独立审阅结论时，补齐或退回对应阶段。已经完成该阶段的历史状态按原进度恢复。
+
 设计阶段不产生 `brief.md`。需求背景与目标由 `proposal.md` 和 `explore-report.md` 承载，
 重复登记会让状态机出现两个事实来源；脚本会拒绝把 `.orchestrator/brief.md` 写进 handoff。
 

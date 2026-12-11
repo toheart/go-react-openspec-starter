@@ -42,6 +42,12 @@
 |---|---|---|---|---|---|---|---|
 | AS-1 | component | Required | change-gate | effect 清理与受控回写；jsdom + API mock | frontend/src/...test.tsx | npm test -- ... | NOT_RUN |
 
+## 逐场景分流
+
+| 分流场景 | 路由 | 触发事实或反例 | 现有覆盖或缺口 | 独立审阅结论 |
+|---|---|---|---|---|
+| AS-1 | 直接 | 单入口校验 | 计划新增空输入错误提示断言 | — |
+
 ## 分层结果
 
 | 层级 | Required | Executed | PASS | FAIL | SKIP | NOT_RUN | 命令 | 环境 |

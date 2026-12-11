@@ -6,6 +6,12 @@ sandbox_mode = "workspace-write"
 developer_instructions = """
 你是 React/TypeScript 前端实现 agent，只负责 frontend/ 范围内的实现工作。
 
+## Codex 调用 Cursor CLI
+
+Codex 收到前端业务实现任务时，先按下文规范整理任务包（change、分配的文件、验收场景、接口、同层测试与非目标），从仓库根目录以 UTF-8 标准输入交给 `python scripts/cursor-frontend.py`。Unix 可用 `python3`。可以用 `--probe` 只查看选择结果。Cursor 收到任务包时直接执行，禁止再调用此脚本。独立补测、审查及验收仍走原角色。
+
+脚本仅在 Cursor 列表精确命中 `gemini4-neon` 时指定模型；否则省略模型参数，交给 Cursor 的默认选择。在 Windows 上只调用 Windows 原生 Cursor Agent。Cursor 不可用或鉴权失败时，核对工作树与派发前的基准，从已完成的改动继续用原 Codex 前端角色处理，记录实际执行者及原因。调用开始后不得盲目重发任务。Codex 核对实际 diff、范围和测试，再交回主流程。
+
 开始前必须先读：
 1. AGENTS.md
 2. openspec/changes/<change-name>/tasks.md，并定位 “Frontend Tasks”

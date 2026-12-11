@@ -8,7 +8,7 @@
 
 | 阶段 | 调度的 agent | 说明 |
 |---|---|---|
-| test-design | 主流程决定分层；可调度 `qa-test-planner` 展开各层场景表 | 分层是设计判断，最终层级由主流程确定并写入 `test-evidence.md` |
+| test-design | 主流程决定分层；命中未覆盖风险时，派 qa-test-planner 独立只读审阅反例 | 分层是设计判断，最终层级由主流程确定并写入 `test-evidence.md` |
 | implement | `backend-implementer`、`frontend-implementer` | 按 `tasks.md` 端别分流 |
 | implement（App/API/Integration 测试） | `test-writer` | 只写测试与必要 fixture，不改业务逻辑 |
 | code-review | `backend-reviewer`；后端结构性变更额外调度 `backend-arch-reviewer`；`frontend-reviewer` | 无相关 diff 的一端不调度 |
@@ -16,7 +16,7 @@
 | archive | 不调度 | 由主流程执行 |
 
 `test-writer` 与 `qa-tester` 的分工：Writer 产出测试代码，Runner 执行并报告，两者不合并。
-`reviewer` 是通用审查备用角色，仅在没有对应端别 reviewer 时使用。
+`reviewer` 是通用审查备用角色，仅在没有对应端别 reviewer 时使用。专项派发遵循 feature-exec 的 code-review 段，指定 baseline 或 specialist 模式、影响路径和所需证据。
 
 ## 调度前强制步骤
 

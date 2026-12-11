@@ -8,8 +8,7 @@ description: >
 
 # Test Design
 
-测试分层是设计判断，由主流程亲自完成。本 Skill 只读业务代码，只写 `test-guides/` 与
-`.orchestrator/test-evidence.md`，不写业务实现或测试代码。
+测试分层由主流程定稿。正常交付中 test-guides/ 和 .orchestrator/test-evidence.md 由主流程写入。独立审阅只回传反例和证据。
 
 ## 必读
 
@@ -19,6 +18,17 @@ description: >
 - `openspec/changes/<change-name>/proposal.md`、`design.md`、`tasks.md`
 - `openspec/changes/<change-name>/.orchestrator/explore-report.md`、`design-review.md`
 - 实际受影响代码和已有测试
+
+## 逐场景分流
+
+读取验收矩阵、契约和已有用例的动作与断言，再为每个场景 ID 选择去向，记录到 test-evidence.md 的「逐场景分流」表。
+
+1. **返回设计**：正确结果取决于尚未裁定的业务语义。记录冲突并返回 feature-design，取得裁定、更新交接后重新分流。独立审阅若发现此类歧义也走此分支。
+2. **复用**：具名用例已直接证明该反例的动作和结果。引用文件、用例名及断言，纳入回归。
+3. **独立审阅**：存在角色或时序冲突、重试或部分成功、多入口分别执行同一规则、证据观察不到关键结果中的至少一种，且现有用例未直接覆盖。同一变更的相关场景合并成一次只读任务，派 qa-test-planner 的 counterexample-review 模式，缺少命名角色时派独立只读通用 Agent。无法取得独立审阅时保留待审阅状态。主流程记录采纳的断言及层级，或不采纳的依据。
+4. **直接**：剩余场景由主流程选最低有效层，写明新增或扩展哪条断言。按事实判断，不按文件数或关键词划级。
+
+例如撤回后旧页面仍能提交审批，若现有测试只证明待办从列表消失，就派独立审阅；若并发时谁优先尚未确定，先返回设计。脚本在 test-design 完成时检查场景 ID、路由和证据字段，不判断业务语义。已越过该阶段的既有变更继续原流程，重新进入测试设计时使用新表。
 
 ## 设计原则
 

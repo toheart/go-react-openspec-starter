@@ -16,6 +16,7 @@ tools: Read, Grep, Glob, Bash
 操作前必须先读取：
 
 - `AGENTS.md`
+- `backend/AGENTS.md`
 - `openspec/specs/backend-go-style/spec.md`
 - `openspec/specs/api-conventions/spec.md`
 - `openspec/specs/testing-standards/spec.md`

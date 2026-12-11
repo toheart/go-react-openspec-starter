@@ -170,6 +170,8 @@ openspec/changes/<change-name>/test-guides/e2e.md
 
 只有业务实现与全部 Required 测试资产就绪后，才能完成 `implement`。
 
+用户可见行为发生变化时，在实现汇合后、正式代码审查前，委派有浏览器能力的独立评审员从现有开发入口试用。先给目标和起始条件，首轮结束后再给验收依据；记录实际路径、结果及复验情况。只在适用时执行，沿用现有阶段。在 test-evidence.md 的「审查摘要」记录试用入口、版本和结果；适用但受阻时列明阻断，修复后复验。试用与自动化 E2E 的结果分别记录。
+
 ### 3. code-review
 
 按任务范围、实际 diff 与调度规则决定审查：
@@ -179,6 +181,10 @@ openspec/changes/<change-name>/test-guides/e2e.md
   额外调度 `backend-arch-reviewer`
 - 前端有任务或 diff 涉及 `frontend/`：调度 `frontend-reviewer`
 - 没有相关 diff 的一端不调度 reviewer
+
+主流程先按业务正确性、安全权限、数据与并发一致性、性能容量、架构和测试有效性筛查本次 diff。基础 Reviewer 按端执行 baseline。后端结构风险由 backend-arch-reviewer 负责。移除关键上限、已报告退化、跨层请求放大时，必须派对应端 Reviewer 以 specialist 模式独立检查；其余规模风险仅在上界或证据不足时派发。权限范围、并发副作用、跨入口覆盖存在独立风险时，同样按端派专项。只审命中路径，不重复基础 lint 或全量测试。
+
+专项按设计中的规模、上限和验证办法核对当前 diff。静态上界、调用次数与实测时延分别报告。主流程把触发事实、责任角色/模式、当前 diff 的证据位置和结论写入 .orchestrator/test-evidence.md 的「审查摘要」；阻断项或必需证据仍缺失时，返回对应阶段补齐并复审。
 
 Reviewer 除常规审查外，必须验证：
 

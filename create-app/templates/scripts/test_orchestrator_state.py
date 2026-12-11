@@ -98,6 +98,38 @@ affected_ends:
 """
         self.write(".orchestrator/test-evidence.md", self.evidence)
 
+    def routing_evidence(self, rows):
+        mapping = """## 场景映射
+| 场景 ID | 层级 |
+|---|---|
+| AS-1 | unit |
+| AS-2 | component |
+## 逐场景分流
+| 分流场景 | 路由 | 触发事实或反例 | 现有覆盖或缺口 | 独立审阅结论 |
+|---|---|---|---|---|
+"""
+        self.write(".orchestrator/test-evidence.md", mapping + rows)
+
+    def test_routing_requires_a_resolved_decision_for_every_scenario(self):
+        self.ready_execution()
+        self.run_command("set-stage", "execution", "sample", "test-design", "active")
+        first = "| AS-1 | 直接 | 单入口校验 | 拟新增空标题用例 | — |\n"
+        for invalid in [
+            "",
+            "| AS-2 | 返回设计 | 并发提交的优先级未定义 | 缺少契约 | — |",
+            "| AS-2 | 独立审阅 | 撤回后提交 | 只覆盖列表 | — |",
+            "| AS-2 | 复用 | 撤回后提交 | — | — |",
+            "| AS-1 | 复用 | 单入口 | test_empty | — |",
+        ]:
+            with self.subTest(invalid=invalid):
+                self.routing_evidence(first + invalid)
+                with self.assertRaises(SystemExit):
+                    self.run_command("set-stage", "execution", "sample", "test-design", "completed")
+                self.assertEqual(state.load_json(state.state_path("execution", "sample"))["stages"]["test-design"], "active")
+        self.routing_evidence(first + "| AS-2 | 独立审阅 | 撤回后提交 | 原测试只验证列表 | 采用 AS-2 的旧页面提交断言 |")
+        self.run_command("set-stage", "execution", "sample", "test-design", "completed")
+        self.assertEqual(state.load_json(state.state_path("execution", "sample"))["stages"]["test-design"], "completed")
+
     def delivery(self):
         self.run_command("set-gate", "execution", "sample", "gate-delivery", "passed")
 

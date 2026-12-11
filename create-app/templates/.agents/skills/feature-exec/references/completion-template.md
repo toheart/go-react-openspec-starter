@@ -11,6 +11,8 @@
 - 测试代码：<新增或更新的测试文件>
 - OpenSpec：openspec/changes/archive/<date>-<name>/
 
+专项审查摘要：<触发事实 → 责任角色/模式 → 证据位置 → 结论；基础审查收口的风险简记依据>
+
 ### 测试结果
 | 层级 / 执行通道 | Required | Executed | PASS | FAIL | SKIP | NOT_RUN | 命令/环境 |
 |---|---:|---:|---:|---:|---:|---:|---|

@@ -9,8 +9,8 @@ generator will not touch it.
 - `backend/go.mod`
   - owns the backend module path
 - `backend/.golangci.yml`
-  - owns `gofumpt.module-path` and `goimports.local-prefixes`, which decide how the
-    project's own imports are grouped
+  - owns `gofumpt.module-path`, `goimports.local-prefixes`, and `depguard` DDD layer module
+    paths, which decide how the project's own imports are grouped and guarded
 - `backend/Makefile`
   - owns the default backend binary name
 - `backend/cmd/main.go`

@@ -190,7 +190,7 @@ artifacts:
       ```
       - [ ] 2.1 [L2] [后端] `internal/application/sample/service.go#List`：实现按状态过滤
         - **实现**: 校验 filter → repository.List → DTO 转换；契约 `specs/sample-list/spec.md#Scenario: Successful list`
-        - **DoD**: 合法输入返回 DTO；非法输入返回 INVALID_PARAMS；不修改仓储接口
+        - **DoD**: 合法输入返回 DTO；非法输入返回 100001；不修改仓储接口
         - **验证**: `go test ./internal/application/sample/...`
       ```
 

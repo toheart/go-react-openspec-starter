@@ -14,7 +14,7 @@ import (
 func BuildHTTPServer(cfg conf.Config, logger *slog.Logger) *httpserver.Server {
 	repo := memory.NewSampleRepository()
 	service := appsample.NewService(repo)
-	sampleHandler := handler.NewSampleHandler(service)
+	sampleHandler := handler.NewSampleHandler(service, logger)
 
 	return httpserver.New(cfg, logger, sampleHandler)
 }

@@ -30,7 +30,7 @@ Then review the frontend diff for change <change-name>.
 
 | 阶段 | 角色 | 定义文件 |
 |------|------|----------|
-| test-design | `qa-test-planner`（可选，展开场景表） | `.claude/agents/qa-test-planner.md` |
+| test-design | `qa-test-planner`（按风险只读审阅反例） | `.claude/agents/qa-test-planner.md` |
 | implement | `backend-implementer` | `.claude/agents/backend-implementer.md` |
 | implement | `frontend-implementer` | `.claude/agents/frontend-implementer.md` |
 | implement（App/API/Integration 测试） | `test-writer` | `.claude/agents/test-writer.md` |

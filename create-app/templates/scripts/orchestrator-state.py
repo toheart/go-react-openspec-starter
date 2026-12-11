@@ -450,6 +450,40 @@ def validate_execution_input(change_name: str) -> None:
         fail("handoff must require exactly proposal.md, design.md and tasks.md")
 
 
+def validate_test_routing(change_name: str) -> None:
+    """校验主流程记录的决定及依据，业务风险由人和 Agent 判断。"""
+    evidence = read_artifact(change_name, ".orchestrator/test-evidence.md")
+    scenarios = {row["场景 ID"] for row in table_rows(evidence, "场景 ID") if "层级" in row}
+    if not scenarios or "" in scenarios:
+        fail("test-design requires mapped acceptance scenarios")
+    design_file = change_dir(change_name) / "design.md"
+    if design_file.is_file():
+        design = read_artifact(change_name, "design.md")
+        approved = {row["场景 ID"] for row in table_rows(design, "场景 ID") if "影响端" in row}
+        if approved - scenarios:
+            fail(f"unmapped design scenarios: {sorted(approved - scenarios)}")
+
+    seen: set[str] = set()
+    for row in table_rows(evidence, "分流场景"):
+        scenario = row["分流场景"]
+        if scenario in seen:
+            fail(f"duplicate test route: {scenario}")
+        seen.add(scenario)
+        route = row.get("路由")
+        if route not in {"直接", "复用", "独立审阅"}:
+            fail(f"unresolved test route for {scenario}: {route}")
+        fields = ["触发事实或反例", "现有覆盖或缺口"]
+        if route == "独立审阅":
+            fields.append("独立审阅结论")
+        for field in fields:
+            value = row.get(field, "").strip()
+            placeholders = {"", "-", "—", "无", "n/a", "tbd", "待补", "待审阅", "待确认", "未执行", "待裁定"}
+            if value.lower() in placeholders or re.fullmatch(r"<[^>]+>", value):
+                fail(f"missing {field} for {scenario}")
+    if seen != scenarios:
+        fail(f"test route IDs differ from scenario mapping: {sorted(seen ^ scenarios)}")
+
+
 def set_stage_command(args: argparse.Namespace) -> None:
     role = args.role
     ensure_role(role)
@@ -457,6 +491,8 @@ def set_stage_command(args: argparse.Namespace) -> None:
     if args.status not in STAGE_STATUSES:
         fail(f"invalid stage status: {args.status}")
 
+    if args.stage == "test-design" and args.status == "completed":
+        validate_test_routing(args.change_name)
     data = ensure_state(role, args.change_name, trust=args.trust)
 
     if data.get("requires_confirmation") and args.status in {"active", "completed"}:

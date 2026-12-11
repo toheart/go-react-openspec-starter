@@ -32,7 +32,7 @@ affected_ends:
 |---|---|---|---|
 | AS-1 | 提交合法邮箱与密码后提示注册成功 | frontend/backend | unit + api-smoke |
 | AS-2 | 邮箱已被注册时表单提示「邮箱已存在」，不刷新页面 | frontend/backend | app |
-| AS-3 | 邮箱格式非法时前端拦截，后端同样返回 400 INVALID_PARAMS | backend | api-smoke |
+| AS-3 | 邮箱格式非法时前端拦截，后端同样返回 400 100001 | backend | api-smoke |
 
 ## Decisions
 
@@ -54,7 +54,7 @@ affected_ends:
 ## Review Checklist（本次变更专用）
 
 - [ ] `POST /api/v1/users/register` 在邮箱重复时返回 409 且 body 为统一 envelope？
-- [ ] 邮箱格式非法时返回 400 INVALID_PARAMS，且错误信息不泄漏内部字段名？
+- [ ] 邮箱格式非法时返回 400 100001，且错误信息不泄漏内部字段名？
 - [ ] `UserRepository` 接口是否定义在 domain 层，实现放在 infrastructure 层？
 - [ ] 密码字段是否在响应 DTO 中被剔除？
 - [ ] 前端注册表单是否只通过 `src/services/` 发起请求？

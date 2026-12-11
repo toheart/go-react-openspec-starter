@@ -6,15 +6,17 @@
 - Domain layer MUST NOT depend on infrastructure or interfaces
 - 跨域编排放在 `application` 层，不在 domain 内调用其他域的仓储
 - 所有新增 API endpoint 必须有对应的 handler 测试
+- API 失败由后端根据 `Accept-Language` 本地化；新增码先在后端错误目录按领域登记。前端通过 `requestApi` 读取 2xx / 非 2xx 的业务错误，断网、超时或响应无效时显示本地兜底。
 - Frontend API 调用统一经 `src/services/`，组件内不得直接调用 fetch / axios
 - 依赖装配统一在 `internal/wire/container.go` 的 `BuildHTTPServer`，不在 handler 内 `new` 依赖
 
 ## Code Style
 
-- Go: follow `openspec/specs/backend-go-style/spec.md`
-- TypeScript/React: follow `openspec/specs/frontend-typescript-style/spec.md`
-- API design: follow `openspec/specs/api-conventions/spec.md`
-- Testing: follow `openspec/specs/testing-standards/spec.md` and `docs/testing.md`
+- 规范唯一真相源在 `openspec/specs/`；进入 `backend/` 编码时同时读取 `backend/AGENTS.md`（含 API、错误、日志硬约束与范例锚点）
+- Go: `backend/AGENTS.md` + `openspec/specs/backend-go-style/spec.md`（静态规则由 `backend/.golangci.yml` 强制守护）
+- TypeScript/React: `openspec/specs/frontend-typescript-style/spec.md`
+- API design: `backend/AGENTS.md` + `openspec/specs/api-conventions/spec.md`
+- Testing: `openspec/specs/testing-standards/spec.md` and `docs/testing.md`
 
 ## Workflow
 
@@ -39,7 +41,7 @@
 - 测试分层与执行通道约定见 `openspec/docs/test-guides-convention.md`。
 - 系统 E2E 的运行入口与环境配置见 `frontend/e2e/README.md`；未运行的按需 Case 保持 `NOT_RUN`。
 - 交付测试契约（分层、Required 判定、失败分类、Gate 计算）见 `.agents/skills/feature-exec/references/delivery-contract.md`。
-- `design-review` 与 `test-design` 由主流程亲自执行，不委托 SubAgent。
+- `design-review` 与测试分层定稿由主流程负责，反例审阅按 test-design 的条件委派只读 SubAgent。
 
 ## OpenSpec
 

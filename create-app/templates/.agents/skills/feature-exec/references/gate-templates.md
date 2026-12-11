@@ -21,6 +21,7 @@
 
 实现任务：<完成 / 未完成>
 代码审查：<阻断项>
+专项审查摘要：<触发事实 → 责任角色/模式 → 证据位置 → 结论；基础审查收口的风险简记依据>
 P0/P1 场景映射：<covered/total>
 
 | 层级 / 执行通道 | Required | Executed | PASS | FAIL | SKIP | NOT_RUN |

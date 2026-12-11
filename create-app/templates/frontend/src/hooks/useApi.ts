@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { requestCopy } from '../services/requestLanguage';
+
 interface ApiState<T> {
   data: T | null;
   loading: boolean;
@@ -20,7 +22,7 @@ export function useApi<T>(request: () => Promise<T>): ApiState<T> {
       const result = await request();
       setData(result);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError : new Error('Unknown request error'));
+      setError(requestError instanceof Error ? requestError : new Error(requestCopy().invalid));
     } finally {
       setLoading(false);
     }

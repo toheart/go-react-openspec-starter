@@ -167,25 +167,10 @@ if (error) {
 ### Use Unified API Service
 
 ```typescript
-class ApiService {
-  private baseUrl: string;
+import { requestApi } from './api';
 
-  constructor(baseUrl: string) {
-    this.baseUrl = baseUrl;
-  }
-
-  async get<T>(path: string): Promise<ApiResponse<T>> {
-    const response = await axios.get(`${this.baseUrl}${path}`);
-    return this.handleResponse<T>(response);
-  }
-
-  private handleResponse<T>(response: AxiosResponse): ApiResponse<T> {
-    const data = response.data;
-    if (data.code !== 0) {
-      throw new ApiError(data.message, data.code, data.detail);
-    }
-    return data;
-  }
+export function fetchUser(id: string): Promise<User> {
+  return requestApi<User>({ method: 'GET', url: `/users/${encodeURIComponent(id)}` });
 }
 ```
 

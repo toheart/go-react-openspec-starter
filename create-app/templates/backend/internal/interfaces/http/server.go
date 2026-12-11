@@ -3,8 +3,10 @@ package httpserver
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 
 	"github.com/gin-gonic/gin"
 
@@ -24,7 +26,14 @@ func New(cfg conf.Config, logger *slog.Logger, sampleHandler *handler.SampleHand
 	}
 
 	router := gin.New()
-	router.Use(gin.Recovery())
+	router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, recovered any) {
+		logger.ErrorContext(c.Request.Context(), "request panicked", "error", recovered, "stack", string(debug.Stack()))
+		c.Abort()
+		if !c.Writer.Written() {
+			response.Error(c, response.Internal)
+		}
+	}))
+	router.NoRoute(func(c *gin.Context) { response.Error(c, response.NotFound) })
 	router.GET("/healthz", func(c *gin.Context) {
 		response.Success(c, gin.H{"status": "ok"})
 	})

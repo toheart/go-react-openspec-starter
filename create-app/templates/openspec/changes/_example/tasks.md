@@ -18,8 +18,8 @@
 - [ ] 2.1 [L3] [后端] `internal/interfaces/http/handler/user_handler.go#RegisterHandler`：实现注册 HTTP 入口
   - **前置/契约**: 1.3；`design.md#错误响应契约`
   - **步骤**:
-    1. 绑定 `RegisterRequest`，绑定失败映射为 400 INVALID_PARAMS
-    2. 调用 `UserService.Register`，把 `ErrEmailTaken` 映射为 409
+    1. 绑定 `RegisterRequest`，绑定失败映射为 400 100001
+    2. 调用 `UserService.Register`，在错误目录登记 user 码段、中英文提示，并把 `ErrEmailTaken` 映射为 HTTP 409 / 210001
     3. 成功时用统一 envelope 返回 200，响应 DTO 剔除密码字段
   - **架构约束（必须遵守）**:
     - 校验规则不得写在 handler，必须复用 `User.Validate()`
@@ -34,14 +34,14 @@
 
 - [ ] 3.1 [L1] [前端] `frontend/src/types/user.ts#RegisterRequest`：新增请求与响应类型；验证 `npm run build`
 - [ ] 3.2 [L2] [前端] `frontend/src/services/userApi.ts#registerUser`：新增注册 API 调用
-  - **实现**: 调用 `api.post('/api/v1/users/register')`，返回类型化结果
+  - **实现**: 调用 `requestApi({ method: 'POST', url: '/users/register', data })`，返回类型化结果
   - **DoD**: 组件不直接依赖 axios；服务层错误统一抛出可识别类型
   - **验证**: `npm run lint`
 - [ ] 3.3 [L3] [前端] `frontend/src/components/RegisterForm.tsx#RegisterForm`：实现注册表单
   - **前置/契约**: 3.2；`design.md#影响端与验收契约` AS-2
   - **步骤**:
     1. 受控 `value` + `onChange` 管理邮箱与密码
-    2. 提交时经 `registerUser` 调用，把 409 映射为「邮箱已存在」提示
+    2. 提交时经 `registerUser` 调用，展示后端返回的本地化邮箱占用提示
     3. 提交中禁用按钮，避免重复提交
   - **架构约束（必须遵守）**:
     - 不得在组件内直接调用 axios，必须经 `src/services/`
