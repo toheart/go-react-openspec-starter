@@ -92,7 +92,7 @@ my-project/
 
 ## Feature 工作流
 
-Codex 的前端实现角色只调用当前系统的原生 Cursor CLI 写前端代码。用 `python scripts/cursor-frontend.py --probe` 在生成的项目根目录查看选择结果。精确命中 `gemini4-neon` 时指定该模型，未命中时使用 Cursor 的默认模型；CLI 无法执行时由原 Codex 前端角色接手。
+Codex 的前端实现角色只调用当前系统的原生 Cursor CLI 写前端代码。用 `python scripts/cursor-frontend.py --probe` 在生成的项目根目录查看选择结果。精确命中 `gemini-4-neon` 时指定该模型，未命中时使用 Cursor 的默认模型；CLI 无法执行时由原 Codex 前端角色接手。
 
 ```mermaid
 flowchart TD

@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-PREFERRED = "gemini4-neon"
+PREFERRED = "gemini-4-neon"
 
 
 def cursor_cli():

@@ -31,11 +31,11 @@ class CursorFrontendTests(unittest.TestCase):
 
     def test_command_delivery(self):
         for models, listing_exit, unified, expected in [
-            ("\x1b[32mgemini4-neon\x1b[0m - Gemini", 0, False, ["--model", "gemini4-neon"]),
-            ("gemini4-neon-preview - Gemini", 0, False, []),
+            ("\x1b[32mgemini-4-neon\x1b[0m - Gemini", 0, False, ["--model", "gemini-4-neon"]),
+            ("gemini-4-neon-preview - Gemini", 0, False, []),
             ("No models available for this account.", 0, False, []),
-            ("gemini4-neon", 1, False, []),
-            ("  - gemini4-neon", 0, True, ["--model", "gemini4-neon"]),
+            ("gemini-4-neon", 1, False, []),
+            ("  - gemini-4-neon", 0, True, ["--model", "gemini-4-neon"]),
             ("  * grok-build (default)", 0, True, []),
         ]:
             with self.subTest(models=models, status=listing_exit), tempfile.TemporaryDirectory() as temp:
