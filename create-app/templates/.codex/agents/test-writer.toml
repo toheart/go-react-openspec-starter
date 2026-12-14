@@ -1,6 +1,6 @@
 name = "test-writer"
 description = "测试编写 agent。按 test-guides 生成或补充后端 App / API smoke / Integration 与 unit 测试，并跑通相关验证。"
-model = "gpt-5.3-codex-spark"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """

@@ -1,6 +1,6 @@
 name = "qa-test-planner"
 description = "测试方案展开 agent。在 feature-exec 的 test-design 阶段，按主流程已确定的分层结果展开各层 test-guides 场景表，并补齐 test-evidence.md 的计划列。不做分层决策，不执行测试。"
-model = "gpt-5.4"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = """

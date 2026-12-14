@@ -1,6 +1,6 @@
 name = "qa-tester"
 description = "测试执行 agent。按 test-guides 与 test-evidence.md 执行 change-gate Required 测试，回填分层结果，并把未运行项与风险写入交付证据。"
-model = "gpt-5.4-mini"
+model = "gpt-5.6-luna"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """

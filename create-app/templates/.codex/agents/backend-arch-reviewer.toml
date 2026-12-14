@@ -1,6 +1,6 @@
 name = "backend-arch-reviewer"
 description = "后端架构审查 agent。对 backend/ 目录下的 Go 代码变更进行包结构、依赖方向、DDD 分层合规性审查。说\"架构审查\"\"arch review\"时使用。"
-model = "gpt-5.4"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """

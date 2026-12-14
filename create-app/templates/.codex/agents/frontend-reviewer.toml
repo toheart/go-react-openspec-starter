@@ -1,6 +1,6 @@
 name = "frontend-reviewer"
 description = "前端代码审查 agent。审查 frontend 变更，优先自动修复 prettier、eslint 等机械问题，只汇报需要人判断的真实风险。"
-model = "gpt-5.4"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = """

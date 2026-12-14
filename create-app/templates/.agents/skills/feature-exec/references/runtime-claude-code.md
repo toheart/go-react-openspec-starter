@@ -42,7 +42,8 @@ Claude Code 会从当前工作目录一路向上扫描 `.claude/agents/`。如�
 在 Skill 自动编排中无法交互式选择 `@` 时，用显式自然语言要求 Claude 调用同名 subagent：
 
 ```text
-Use the backend-implementer subagent to complete the Backend Tasks in tasks.md.
+Use the backend-implementer subagent for the assigned routine backend tasks in tasks.md.
+Use the backend-implementer-complex subagent for the assigned complex backend tasks in tasks.md.
 Use the frontend-implementer subagent to complete the Frontend Tasks in tasks.md.
 Use the test-writer subagent to write App / API smoke / integration tests from test-guides/.
 Use the backend-reviewer subagent to review backend changes.
@@ -59,8 +60,10 @@ Use the qa-tester subagent to execute the change-gate Required tests and fill te
 |------|----------|----------|
 | test-design | `qa-test-planner`（按风险只读审阅反例） | `.claude/agents/qa-test-planner.md` |
 | implement | `backend-implementer` | `.claude/agents/backend-implementer.md` |
+| implement（复杂后端） | `backend-implementer-complex` | `.claude/agents/backend-implementer-complex.md` |
 | implement | `frontend-implementer` | `.claude/agents/frontend-implementer.md` |
 | implement（App/API/Integration 测试） | `test-writer` | `.claude/agents/test-writer.md` |
+| experience-review | `experience-reviewer` | `.claude/agents/experience-reviewer.md` |
 | code-review | `backend-reviewer` | `.claude/agents/backend-reviewer.md` |
 | code-review | `backend-arch-reviewer` | `.claude/agents/backend-arch-reviewer.md` |
 | code-review | `frontend-reviewer` | `.claude/agents/frontend-reviewer.md` |

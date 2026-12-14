@@ -22,24 +22,13 @@ Review this branch against main. Have pr_explorer map the affected code paths, r
 
 不能把 `.claude/agents/*.md` 直接当 Codex subagent 用。`.codex/agents/` 与 `.claude/agents/` 由各自 IDE 原生维护，不在 `scripts/sync-ide-skills.*` 的同步范围内；两边清单需要对等，新增角色时两个目录都要补。
 
-## 本仓库当前状态
+## 执行阶段调度
 
-Codex 自定义 agents 位于 `.codex/agents/*.toml`，与 `.claude/agents/*.md` 按角色一一对应，包括：
-
-- `backend-implementer.toml`
-- `frontend-implementer.toml`
-- `backend-reviewer.toml`
-- `backend-arch-reviewer.toml`
-- `frontend-reviewer.toml`
-- `test-writer.toml`
-- `qa-tester.toml`
-
-## 执行阶段建议
-
-- 小变更可由主流程负责实现和调度，仍需逐阶段记录体验评审、代码审查和测试证据
-- 需要拆分时，可显式要求 `backend-implementer`、`frontend-implementer`、`test-writer`、
-  `backend-reviewer`、`backend-arch-reviewer`、`frontend-reviewer`、`qa-tester`
-- 所有结果必须写回 OpenSpec 与 `.orchestrator`
+- 主流程负责需求决策、跨端契约和最终验收。局部问题可以直接查证，独立评审与必要的并行任务按[调度约定](subagent-dispatch.md)委派。
+- 默认用独立上下文（`fork_turns="none"`），只传任务所需约束、输入路径、文件边界和已有证据。只有必须依赖完整对话且摘要不足时才继承历史。输入未变的检查复用已有结果。
+- 以 `.codex/agents/<角色>.toml` 的模型和推理强度为准。优先绑定已加载的原生角色。客户端尚未列出目标角色时，使用新上下文的通用角色，按对应文件显式指定模型和推理强度，并要求先读该文件的 `developer_instructions`。无法匹配时说明差异，避免静默继承主模型。
+- 普通后端用 `backend-implementer`，复杂后端用 `backend-implementer-complex`。React 编码由 `frontend-implementer` 直接完成。独立体验评审用 `experience-reviewer`，始终使用新上下文，首轮只给指引和任务卡。
+- 其他工作按阶段分配给 `explorer`、`qa-test-planner`、`test-writer`、`qa-tester` 和对应的审查角色。按原有流程将结果写回 OpenSpec 与 `.orchestrator`。
 
 ## Prompt 约束
 

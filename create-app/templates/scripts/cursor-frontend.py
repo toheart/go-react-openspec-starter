@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codex 前端实现入口。标准输入为单个 UTF-8 任务包，--probe 只探测模型选择。"""
+"""按需手动调用 Cursor 的前端工具。标准输入为单个 UTF-8 任务包，--probe 只探测模型选择。"""
 import os
 from pathlib import Path
 import re

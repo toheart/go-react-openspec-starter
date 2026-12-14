@@ -112,12 +112,11 @@ for (const file of ['scripts/orchestrator-state.py', 'openspec/schemas/spec-driv
   '.codex/agents/frontend-implementer.toml', '.claude/agents/backend-reviewer.md']) assert.ok(manifest.files[file], file);
 const roles = (dir) => readdirSync(join(target, dir)).map(f => f.split('.')[0]).sort();
 assert.deepEqual(roles('.codex/agents'), roles('.claude/agents'));
-run(target, 'python', '-B', '-c', [
-  'import tomllib, pathlib',
-  'for file in pathlib.Path(".codex/agents").glob("*.toml"):',
-  '    config = tomllib.loads(file.read_text(encoding="utf8"))',
-  '    assert config["name"] == file.stem and config["developer_instructions"].strip(), file',
-].join('\n'));
+for (const role of roles('.codex/agents')) {
+  assert.ok(manifest.files[`.codex/agents/${role}.toml`], role);
+  assert.ok(manifest.files[`.claude/agents/${role}.md`], role);
+}
+run(target, 'python', '-B', join(root, 'test', 'agent-routing.py'));
 console.log('Verified metadata and workflow files:', Object.keys(manifest.files).length);
 
 run(target, 'python', '-B', 'scripts/orchestrator-state.py', 'validate-structure');

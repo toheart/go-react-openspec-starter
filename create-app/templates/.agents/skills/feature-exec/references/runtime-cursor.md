@@ -18,7 +18,10 @@ Cursor 支持 subagents：在编辑器和 CLI 中可用、并行运行、使用�
 
 ```text
 Read .claude/agents/backend-implementer.md and follow all instructions in it.
-Then complete the Backend Tasks in openspec/changes/<change-name>/tasks.md.
+Then complete the assigned routine backend tasks in openspec/changes/<change-name>/tasks.md.
+
+Read .claude/agents/backend-implementer-complex.md and follow all instructions in it.
+Then complete the assigned complex backend tasks in openspec/changes/<change-name>/tasks.md.
 
 Read .claude/agents/frontend-reviewer.md and follow all instructions in it.
 Then review the frontend diff for change <change-name>.
@@ -32,8 +35,10 @@ Then review the frontend diff for change <change-name>.
 |------|------|----------|
 | test-design | `qa-test-planner`（按风险只读审阅反例） | `.claude/agents/qa-test-planner.md` |
 | implement | `backend-implementer` | `.claude/agents/backend-implementer.md` |
+| implement（复杂后端） | `backend-implementer-complex` | `.claude/agents/backend-implementer-complex.md` |
 | implement | `frontend-implementer` | `.claude/agents/frontend-implementer.md` |
 | implement（App/API/Integration 测试） | `test-writer` | `.claude/agents/test-writer.md` |
+| experience-review | `experience-reviewer` | `.claude/agents/experience-reviewer.md` |
 | code-review | `backend-reviewer` | `.claude/agents/backend-reviewer.md` |
 | code-review | `backend-arch-reviewer` | `.claude/agents/backend-arch-reviewer.md` |
 | code-review | `frontend-reviewer` | `.claude/agents/frontend-reviewer.md` |

@@ -43,7 +43,7 @@ description: >
 - 实现按 DTO、错误语义和 API 依赖顺序分端完成。限定最小 diff，运行回归取得 Green，不顺带重构。
 
 按 [调度约定](../feature-exec/references/subagent-dispatch.md) 读取当前客户端角色。以诊断材料替代 feature 设计输入，
-传入 diff 基准、回归、边界和允许编辑范围。保留前端角色的 Cursor CLI 规则。
+传入 diff 基准、回归、边界和允许编辑范围。复杂后端修复按任务风险交给 `backend-implementer-complex`，前端由 `frontend-implementer` 直接实现。换角色仍须遵守失败处置与暂停条件。
 
 ## 4. 审查、测试和交付
 

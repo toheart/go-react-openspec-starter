@@ -45,8 +45,8 @@ python scripts/orchestrator-state.py set-stage execution <change-name> <stage> <
 
 | 任务 | 角色与交付 |
 |---|---|
-| Go 后端与同包 unit | backend-implementer，domain/application 优先 Red → 最小实现 → Green |
-| React 与 unit/component | frontend-implementer，自定义 hook 优先 Red，组件稳定行为契约后验证交互，遵守角色的 Cursor CLI 规则 |
+| Go 后端与同包 unit | 默认 `backend-implementer`，复杂实现按[调度约定](references/subagent-dispatch.md)交给 `backend-implementer-complex`，domain/application 优先 Red → 最小实现 → Green |
+| React 与 unit/component | `frontend-implementer` 直接实现，自定义 hook 优先 Red，组件稳定行为契约后验证交互 |
 | App、API Smoke、Integration | test-writer，接口稳定后补齐，仅改测试与必要 fixture/helper |
 
 Implementer 回报实现、测试文件、命令与 Red/Green 或替代证据。汇合全部变更并逐项勾选已完成任务。

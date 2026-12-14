@@ -92,7 +92,16 @@ my-project/
 
 ## Feature 工作流
 
-Codex 的前端实现角色只调用当前系统的原生 Cursor CLI 写前端代码。用 `python scripts/cursor-frontend.py --probe` 在生成的项目根目录查看选择结果。精确命中 `gemini-4-neon` 时指定该模型，未命中时使用 Cursor 的默认模型；CLI 无法执行时由原 Codex 前端角色接手。
+Codex 子任务默认使用独立上下文。主模型由当前会话选择，生成项目中的 `.codex/agents/*.toml` 为各角色指定模型和推理强度。
+
+| 任务 | 模型 | 推理强度 |
+|---|---|---|
+| React 前端编码、复杂后端实现 | GPT-6.3-Astra | High |
+| 普通后端实现、测试设计、代码和架构审查 | GPT-6.2-Sol | High |
+| 需求探索、测试编写、独立浏览器体验评审 | GPT-6.2-Sol | Medium |
+| 交付必测项执行（`qa-tester`） | GPT-5.6-Luna | Medium |
+
+后端按[任务风险](create-app/templates/.agents/skills/feature-exec/references/subagent-dispatch.md)分配。核心状态机、分布式事务、幂等补偿和跨模块架构重构直接使用复杂后端角色。前端由 Codex 前端角色直接实现。如需手动使用 Cursor，可在生成项目中运行 `python scripts/cursor-frontend.py --probe` 查看可用模型。
 
 ```mermaid
 flowchart TD

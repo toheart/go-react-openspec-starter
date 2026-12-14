@@ -43,6 +43,7 @@
 - 系统 E2E 的运行入口与环境配置见 `frontend/e2e/README.md`；未运行的按需 Case 保持 `NOT_RUN`。
 - 交付测试契约（分层、Required 判定、失败分类、Gate 计算）见 `.agents/skills/feature-exec/references/delivery-contract.md`。
 - `design-review` 与测试分层定稿由主流程负责，反例审阅按 test-design 的条件委派只读 SubAgent。
+- Codex 委派前按 [Codex 调度约定](.agents/skills/feature-exec/references/runtime-codex.md) 选择角色和独立上下文。前端业务代码由 `frontend-implementer` 直接实现，后端按任务风险分配。
 
 ## OpenSpec
 

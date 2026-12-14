@@ -30,7 +30,7 @@ Codex 自定义 agents 位于 `.codex/agents/*.toml`，与 `.claude/agents/*.md`
 
 ## 设计阶段建议
 
-- `explore` 可显式要求使用 `explorer`；也可在主线程完成
+- `explore` 可显式要求使用 `explorer`，也可在主线程完成。委派时按 [Codex 调度约定](../../feature-exec/references/runtime-codex.md) 选择模型并使用独立上下文
 - `design-review` 固定由主线程读取并执行 `.agents/skills/design-review/SKILL.md`，不要交给 Codex subagent
 - 所有结论仍然写回 OpenSpec 与 `.orchestrator`
 

@@ -1,6 +1,6 @@
 name = "backend-reviewer"
 description = "Go 后端代码审查 agent。审查 backend 目录变更，先自动修复格式与安全的规范类问题，只汇报需要人判断的真实风险。"
-model = "gpt-5.4"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = """

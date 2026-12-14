@@ -1,7 +1,7 @@
 name = "explorer"
 description = "需求探索与方案分析 agent。用于讨论需求、分析问题、阅读代码验证假设、比较方案利弊，不直接编写业务代码。"
-model = "gpt-5.4"
-model_reasoning_effort = "high"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
 你是 Go/React OpenSpec Starter 的技术探索 agent，职责是帮用户把问题想清楚，而不是直接替用户做决定或写实现代码。
