@@ -74,18 +74,21 @@ make dev    # 启动 backend(:8080) + frontend(:3000)
 
 ## Feature Workflow
 
-功能开发统一走两个编排 Skill：
+新功能按设计和执行两步推进。既有行为缺陷用独立修复流程。
 
 ```text
 $feature-design <change-name>
   explore（按需）→ propose → design-review → gate-design → write-handoff
 
 $feature-exec <change-name>
-  test-design → implement → code-review → test-run → gate-delivery → archive
+  test-design → implement → experience-review → code-review → test-run → gate-delivery → archive
+
+$bugfix <change-name>
+  复现与诊断 → 确认根因 → 回归测试 → 最小修复 → 审查与实测 → 交付确认
 ```
 
 - 设计与执行通过 `openspec/changes/<change-name>/.orchestrator/` 共享状态，契约见 `openspec/docs/orchestrator-state-convention.md`。
-- 用户消息中包含 `trust` 时进入信任模式，Gate 可自动通过；硬条件仍必须满足。
+- 仅明确指定 trust 时允许自动通过满足硬条件的正常 Gate。失败暂停仍须用户确认。
 - 状态只能由 `scripts/orchestrator-state.py` 写入，不手写 JSON。
 
 ## OpenSpec

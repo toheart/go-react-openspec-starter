@@ -1,15 +1,18 @@
-import { cp, rename, access, mkdir } from 'node:fs/promises';
-import { resolve, dirname, basename, sep } from 'node:path';
+import { cp, rename, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { resolve, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const SKIP_PATTERNS = ['node_modules', 'npm-cache', '.tmpbin', 'dist'];
+const SKIP_PATTERNS = ['node_modules', 'npm-cache', '.tmpbin', 'dist', 'dist-ssr', '__pycache__'];
 
 function shouldSkip(src) {
   const parts = src.split(sep);
-  return SKIP_PATTERNS.some((p) => parts.includes(p));
+  return SKIP_PATTERNS.some((p) => parts.includes(p))
+    || parts.slice(0, 3).join('/') === 'frontend/e2e/artifacts'
+    || parts.slice(0, 2).join('/') === 'backend/bin'
+    || /\.(local|pyc)$/.test(src);
 }
 
 /**
@@ -27,15 +30,19 @@ export async function copyTemplate(targetDir) {
 
   await cp(templatesDir, targetDir, {
     recursive: true,
-    filter: (src) => !shouldSkip(src),
+    filter: (src) => !shouldSkip(relative(templatesDir, src)),
   });
 
-  const gitignoreSrc = resolve(targetDir, 'gitignore');
-  const gitignoreDst = resolve(targetDir, '.gitignore');
-  try {
-    await access(gitignoreSrc);
-    await rename(gitignoreSrc, gitignoreDst);
-  } catch {
-    // gitignore 不存在则跳过
+  // 按模板的 .gitattributes 生成 LF 文本，避免 Windows 上首次 lint 和基线哈希漂移。
+  for (const name of await readdir(targetDir, { recursive: true })) {
+    if (!/\.(go|mod|sum|sh|ps1|toml|md|py|yaml|yml|json|ts|tsx|js|css|html)$|(^|[\\/])Makefile$/.test(name)) continue;
+    const file = resolve(targetDir, name);
+    const content = await readFile(file, 'utf8');
+    if (content.includes('\r\n')) await writeFile(file, content.replaceAll('\r\n', '\n'));
+  }
+
+  // npm 不打包 .gitignore，两个模板目录均在生成后恢复文件名。
+  for (const dir of [targetDir, resolve(targetDir, 'frontend')]) {
+    await rename(resolve(dir, 'gitignore'), resolve(dir, '.gitignore'));
   }
 }

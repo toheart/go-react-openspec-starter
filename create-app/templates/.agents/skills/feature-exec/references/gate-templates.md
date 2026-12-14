@@ -8,7 +8,8 @@
 摘要必须覆盖：
 
 - 实现任务完成情况
-- Reviewer 阻断项
+- 体验试用与复验或明确跳过依据
+- 当前 diff 的六维审查、专项与 Reviewer 阻断项
 - P0/P1 场景映射（covered / total）
 - 各测试层与执行通道的 required / executed / PASS / FAIL / SKIP / NOT_RUN
 - Red/Green 或替代证据
@@ -20,7 +21,8 @@
 ## Gate: Feature 交付
 
 实现任务：<完成 / 未完成>
-代码审查：<阻断项>
+体验证据：<报告位置、结论或跳过理由>
+代码审查：<review-evidence.md、diff 基准、六维结论、阻断项>
 专项审查摘要：<触发事实 → 责任角色/模式 → 证据位置 → 结论；基础审查收口的风险简记依据>
 P0/P1 场景映射：<covered/total>
 
@@ -42,7 +44,7 @@ Waiver 与遗留风险：<摘要>
 硬条件不满足时只能失败，不提供「跳过并归档」。信任模式也必须满足全部硬条件，通过时输出
 `[信任通过]` 和可审计理由。
 
-输出该模板后必须停止本轮响应，不得调用 `set-gate execution <change-name> gate-delivery passed`。
+非信任模式下输出该模板后必须停止本轮响应，不得调用 `set-gate execution <change-name> gate-delivery passed`。
 
 ## gate-test-failure（条件 Gate）
 

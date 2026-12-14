@@ -5,7 +5,7 @@
 ## 使用边界
 
 - 只参考 OpenSpec 的任务消费方式，不接管父级执行流程。
-- 不能跳过 `test-design`、`code-review`、`test-run`、`gate-delivery`。
+- 体验评审须通过或有明确不适用依据。不能跳过 `test-design`、`code-review`、`test-run`、`gate-delivery`。
 - 非 trust 模式下，任何实现进展都不能自动通过人工 Gate。
 - 执行状态以 `.orchestrator/execution-state.json` 为准，不只依赖 `tasks.md` 复选框。
 
@@ -53,7 +53,7 @@ openspec instructions apply --change "<change-name>" --json
 `implement` 完成后返回父 Skill，由父 Skill 进入：
 
 ```text
-code-review -> test-run -> gate-delivery
+experience-review -> code-review -> test-run -> gate-delivery
 ```
 
 不要自行宣布整个 change 完成，也不要直接归档。

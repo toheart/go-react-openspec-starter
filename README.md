@@ -25,6 +25,18 @@ make dev
 
 其余配置（显示名、前端包名、环境变量前缀、后端 module）自动推导，确认后一步到位。
 
+## 无人值守生成
+
+```bash
+npx @toheart/create-go-react-app order-center --yes --module github.com/acme/order-center
+```
+
+`--yes` 必须指定新目录和 `--module`，生成器自动追加 `/backend`。项目名默认取目录名，也可传 `--slug`。
+`--skip-git` 跳过仓库初始化，`--skip-go-mod-tidy` 跳过依赖整理。已有目录不会被覆盖。
+
+新项目根目录的 `.starter.json` 记录生成包名、实际版本和工作流源文件的 SHA-256。
+它为后续比较本地定制保留生成时的基准，当前版本不自动更新存量项目。
+
 ## 生成的项目包含
 
 - **Go 后端**：Cobra CLI + Gin HTTP + Viper 配置 + `log/slog` 日志，DDD 四层分层
@@ -99,14 +111,17 @@ flowchart TD
   V -->|证据齐全| A["确认交付并归档"]
 ```
 
-功能开发统一走两个编排 Skill，状态跨 Cursor / Claude Code / Codex 共享：
+新功能按设计和执行两步推进，缺陷修复单独记录诊断。Cursor、Claude Code 和 Codex 共用项目工件。
 
 ```text
 $feature-design <change-name>
   explore（按需）→ propose → design-review → gate-design → write-handoff
 
 $feature-exec <change-name>
-  test-design → implement → code-review → test-run → gate-delivery → archive
+  test-design → implement → experience-review → code-review → test-run → gate-delivery → archive
+
+$bugfix <change-name>
+  复现与诊断 → 确认根因 → 回归测试 → 最小修复 → 审查与实测 → 交付确认
 ```
 
 - 设计侧与执行侧共享 `openspec/changes/<change-name>/.orchestrator/`，契约见生成项目的 `openspec/docs/orchestrator-state-convention.md`。
@@ -125,12 +140,20 @@ cd go-react-openspec-starter
 cd create-app && npm install && cd ..
 
 # 本地测试
-make dev          # 创建 test-project/ 进行测试
+make dev          # 交互式生成 test-project/
+make test         # 打包、安装 CLI、生成项目并执行验收
 
 # 发布（打 tag 后 GitHub Actions 自动发布到 GitHub Packages）
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+### 发布前验收
+
+PR、main 分支和 v 开头的版本标签会运行 `make test`。建议使用 Node 22、Python 3.12、Go 1.25+、Git 和 Make。
+使用 `STARTER_TEST_ROOT` 指定临时产物父目录。验收从实际 npm 包生成新项目，核对元数据、工作流文件、
+引用和 Agent，执行编排器测试、Go 与 React 的 lint、测试和构建。标签构建通过后发布同一个 tarball。
+本地 `make publish` 也会先执行同样的验收，再发布通过的包。
 
 ## License
 

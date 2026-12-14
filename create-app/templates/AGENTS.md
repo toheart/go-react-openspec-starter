@@ -33,7 +33,8 @@
 |-------|------|
 | `.agents/skills/feature-design/` | `explore（按需）→ propose → design-review → gate-design → write-handoff` |
 | `.agents/skills/design-review/` | C1-C6 方案完整性、M1-M6 分层与数据模型、Bad Path 四维、任务执行契约、错误响应契约 |
-| `.agents/skills/feature-exec/` | `test-design → implement → code-review → test-run → gate-delivery → archive` |
+| `.agents/skills/feature-exec/` | `test-design → implement → experience-review → code-review → test-run → gate-delivery → archive` |
+| `.agents/skills/bugfix/` | 既有缺陷的诊断、交接、回归和最小修复，独立于 feature 状态 |
 | `.agents/skills/test-design/` | 决定最低有效测试层，产出 `test-guides/` 与 `.orchestrator/test-evidence.md` |
 | `.agents/skills/system-e2e/` | 按需设计、执行真实浏览器与前后端系统旅程，并判定业务结果 |
 

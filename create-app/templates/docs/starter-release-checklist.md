@@ -37,18 +37,12 @@ python scripts/orchestrator-state.py validate-structure
 cd backend && make check
 
 # 前端
-cd frontend && npm run lint && npm run build
+cd frontend && npm ci && npm run lint && npm test && npm run build
 ```
 
-在脚手架仓库根执行，验证生成流程端到端可用：
-
-```bash
-make test    # 在真实终端里生成 .tmpbin/smoke-test 并检查产物存在
-make clean   # 清理测试产物
-```
-
-`make test` 依赖交互式终端；没有 TTY 时生成会被取消，Makefile 会因产物缺失而报错退出，
-不会静默通过。想在没有终端的环境里做静态检查，用上面的 `validate-structure`。
+在脚手架仓库根执行 `make test`。该命令无需交互，通过 npm 打包和安装生成项目，再核对元数据、
+`.starter.json` 文件哈希、Skill 引用、Agent、状态机回归及前后端 lint、测试、构建。
+CI 在标签发布前执行相同验收，发布通过验证的包。
 
 ## Handoff
 

@@ -1,8 +1,15 @@
 # Starter Metadata Ownership
 
-These files are treated as starter-owned metadata and are rewritten by `src/metadata.js`
-when the project is generated. They are the complete list — if a file is not here, the
-generator will not touch it.
+The generator rewrites project identity in the files below and updates internal Go imports.
+It also renders the display name in the root README.
+
+## Workflow baseline
+
+`.starter.json` records the generator package name and version, format version 1 and SHA-256
+digests of generated workflow files. Paths use forward slashes. The manifest covers the root
+and backend agent instructions, skills, native agent definitions, scripts, OpenSpec conventions
+and schemas. It excludes application code, IDE mirrors, change records and project-specific
+OpenSpec configuration. Keep this snapshot in version control to identify later customizations.
 
 ## Backend Metadata
 

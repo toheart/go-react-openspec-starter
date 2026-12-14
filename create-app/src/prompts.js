@@ -14,7 +14,7 @@ function toEnvPrefix(slug) {
   return slug.toUpperCase().replace(/-/g, '_');
 }
 
-function toSlug(dirName) {
+export function toSlug(dirName) {
   return dirName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
@@ -76,14 +76,8 @@ export async function collectInputs(projectDirName) {
     }
   );
 
-  const projectSlug = group.projectSlug;
-  const moduleBase = group.moduleBase;
-  const appName = projectSlug;
-  const displayName = toDisplayName(projectSlug);
-  const frontendPackageName = `${projectSlug}-frontend`;
-  const envPrefix = toEnvPrefix(projectSlug);
-  const backendModule = `${moduleBase}/backend`;
-  const shortDescription = `${displayName} backend service`;
+  const inputs = projectInputs(group.projectSlug, group.moduleBase);
+  const { appName, displayName, frontendPackageName, envPrefix, backendModule } = inputs;
 
   p.note(
     [
@@ -106,6 +100,22 @@ export async function collectInputs(projectDirName) {
     process.exit(0);
   }
 
+  return inputs;
+}
+
+export function projectInputs(projectSlug, moduleBase) {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(projectSlug)) throw new Error('Invalid project slug');
+  if (!moduleBase || !/^[a-zA-Z0-9._~-]+(\/[a-zA-Z0-9._~-]+)+$/.test(moduleBase) ||
+      moduleBase.split('/').some(part => part === '.' || part === '..')) {
+    throw new Error('Expected a Go module path such as github.com/acme/order-center');
+  }
+  const appName = projectSlug;
+  const displayName = toDisplayName(projectSlug);
+  const frontendPackageName = `${projectSlug}-frontend`;
+  const envPrefix = toEnvPrefix(projectSlug);
+  const backendModule = `${moduleBase}/backend`;
+  const shortDescription = `${displayName} backend service`;
+
   return {
     projectSlug,
     moduleBase,
@@ -115,6 +125,5 @@ export async function collectInputs(projectDirName) {
     envPrefix,
     backendModule,
     shortDescription,
-    skipGoModTidy: false,
   };
 }

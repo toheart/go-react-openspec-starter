@@ -77,6 +77,20 @@ affected_ends:
         data = state.base_state("execution", "sample", False)
         for stage in ["test-design", "implement", "code-review", "test-run"]:
             data["stages"][stage] = "completed"
+        self.review = """| 维度 | 结论 | 证据或理由 |
+|---|---|---|
+| 业务正确性 | PASS | 提交校验 |
+| 安全与权限 | N/A | 无权限变化 |
+| 数据与并发一致性 | N/A | 无写入 |
+| 性能与容量 | PASS | 固定查询 |
+| 架构与可维护性 | PASS | 依赖方向已核对 |
+| 测试有效性 | PASS | sample_test.go |
+
+评审结论：可继续
+"""
+        self.write(".orchestrator/review-evidence.md", self.review)
+        data["stages"]["experience-review"] = "skipped"
+        data["experience_review_skip_reason"] = "仅内部实现"
         state.save_state("execution", "sample", data)
         for name in ["design.md", "tasks.md"]:
             path = self.change / name
@@ -319,6 +333,188 @@ affected_ends:
         self.run_command("set-stage", "execution", "sample", "archive", "completed")
         self.assertFalse(self.change.exists())
         self.assertEqual(state.load_json(archived / ".orchestrator/handoff.json")["status"], "completed")
+
+    def execution(self):
+        return state.load_json(state.state_path("execution", "sample"))
+
+    def stage(self, name, status, *extra):
+        self.run_command("set-stage", "execution", "sample", name, status, *extra)
+
+    def reapprove(self):
+        self.run_command("set-stage", "design", "sample", "propose", "active")
+        with self.assertRaises(SystemExit):
+            self.delivery()
+        for name in ("propose", "design-review"):
+            self.run_command("set-stage", "design", "sample", name, "completed")
+        self.run_command("set-gate", "design", "sample", "gate-design", "passed")
+        self.run_command("write-handoff", "sample")
+
+    def pause(self):
+        self.stage("test-run", "failed", "--overall-status", "paused",
+                   "--failure-class", "business", "--reason", "重复失败")
+
+    def test_force_and_trust_do_not_reset_pause(self):
+        self.ready_execution()
+        self.pause()
+        with self.assertRaises(SystemExit):
+            self.run_command("init-execution", "sample", "--force")
+        self.run_command("init-execution", "sample", "--trust")
+        with self.assertRaises(SystemExit):
+            self.stage("implement", "active", "--resume-confirmed", "--reason", "  ")
+        with self.assertRaises(SystemExit):
+            self.run_command("set-gate", "execution", "sample", "gate-delivery", "failed")
+        self.assertEqual(self.execution()["status"], "paused")
+        self.assertTrue(self.execution()["requires_confirmation"])
+
+    def test_reapproval_drops_delivery_and_blocks_direct_reuse(self):
+        self.ready_execution()
+        self.delivery()
+        self.reapprove()
+        with self.assertRaises(SystemExit):
+            self.stage("archive", "active")
+        self.run_command("init-execution", "sample")
+        data = self.execution()
+        self.assertEqual(data["current_stage"], "test-design")
+        self.assertEqual(set(data["stages"].values()), {"pending"})
+        self.assertFalse(data.get("gate_decisions"))
+        with self.assertRaises(SystemExit):
+            self.delivery()
+
+    def test_reapproval_keeps_pause_and_failure_history(self):
+        self.ready_execution()
+        self.pause()
+        self.reapprove()
+        self.run_command("init-execution", "sample")
+        self.assertEqual(self.execution()["status"], "paused")
+        with self.assertRaises(SystemExit):
+            self.stage("test-design", "active")
+        self.stage("test-design", "active", "--resume-confirmed", "--reason", "确认重新验证")
+        self.assertEqual(self.execution()["last_failure"]["class"], "business")
+        self.assertEqual(self.execution()["status"], "active")
+
+    def test_experience_rework_needs_evidence_or_reason(self):
+        self.ready_execution()
+        self.delivery()
+        self.stage("implement", "active")
+        self.assertFalse(self.execution().get("gate_decisions"))
+        self.assertNotIn("experience_review_skip_reason", self.execution())
+        self.stage("implement", "completed")
+        self.assertEqual(self.execution()["current_stage"], "experience-review")
+        with self.assertRaises(SystemExit):
+            self.stage("code-review", "active")
+        with self.assertRaises(SystemExit):
+            self.stage("experience-review", "skipped")
+        self.stage("experience-review", "active")
+        self.write(".orchestrator/experience-review.md", "评审结论：受阻")
+        with self.assertRaises(SystemExit):
+            self.stage("experience-review", "completed")
+        self.write(".orchestrator/experience-review.md", "开发版本 1 已复验保存。\n评审结论：通过")
+        self.stage("experience-review", "completed")
+        self.stage("code-review", "active")
+        self.stage("experience-review", "skipped", "--reason", "已撤销页面变更")
+        self.assertEqual(self.execution()["experience_review_skip_reason"], "已撤销页面变更")
+        self.stage("code-review", "active")
+
+    def test_review_evidence_rechecked_at_gate_and_archive(self):
+        self.ready_execution()
+        for review in ["", self.review.replace("性能与容量", "其他"),
+                       self.review.replace("固定查询", "待补"), self.review.replace("PASS", "BLOCKED"),
+                       self.review.replace("可继续", "阻断")]:
+            with self.subTest(report=review), self.assertRaises(SystemExit):
+                self.write(".orchestrator/review-evidence.md", review)
+                self.delivery()
+        self.write(".orchestrator/review-evidence.md", self.review)
+        self.delivery()
+        self.write(".orchestrator/review-evidence.md", self.review.replace("PASS", "待补证据"))
+        with self.assertRaises(SystemExit):
+            self.stage("archive", "active")
+
+    def test_old_execution_migrates_without_losing_pause(self):
+        self.ready_execution()
+        self.pause()
+        data = self.execution()
+        data["stages"].pop("experience-review", None)
+        data.pop("experience_review_skip_reason", None)
+        state.atomic_write_json(state.state_path("execution", "sample"), data)
+        self.run_command("init-execution", "sample")
+        data = self.execution()
+        self.assertEqual(data["status"], "paused")
+        self.assertEqual(data["current_stage"], "test-run")
+        self.assertEqual(data["stages"]["experience-review"], "skipped")
+        self.assertTrue(data["experience_review_skip_reason"])
+
+    def test_archiving_requires_a_passing_decision_not_only_stage(self):
+        self.ready_execution()
+        self.delivery()
+        data = self.execution()
+        data["gate_decisions"] = []
+        state.atomic_write_json(state.state_path("execution", "sample"), data)
+        with self.assertRaises(SystemExit):
+            self.stage("archive", "active")
+
+    def test_design_review_requires_unambiguous_approval(self):
+        self.ready_design()
+        for decision in ["NEEDS_REVISION", "REJECT", "APPROVE / NEEDS_REVISION / REJECT"]:
+            self.write(".orchestrator/design-review.md", "结论: " + decision)
+            with self.subTest(decision=decision), self.assertRaises(SystemExit):
+                self.run_command("set-gate", "design", "sample", "gate-design", "passed", "--trust")
+
+    def test_visible_change_from_initialization_to_archive(self):
+        self.ready_execution()
+        # 仅复用示例工件与实际测试文件，从空状态经命令逐步完成两条流水线。
+        self.run_command("init-design", "sample", "--force")
+        for name in ("explore", "propose", "design-review"):
+            self.run_command("set-stage", "design", "sample", name, "active")
+            self.run_command("set-stage", "design", "sample", name, "completed")
+        self.run_command("set-gate", "design", "sample", "gate-design", "passed")
+        self.run_command("write-handoff", "sample")
+        self.run_command("validate-handoff", "sample", "--check-artifacts")
+        self.run_command("init-execution", "sample")
+        self.write(".orchestrator/test-evidence.md", self.evidence.replace(
+            "## 分层结果",
+            "## 逐场景分流\n| 分流场景 | 路由 | 触发事实或反例 | 现有覆盖或缺口 | 独立审阅结论 |\n"
+            "|---|---|---|---|---|\n| AS-1 | 直接 | 单入口 | 新增提交验证 | — |\n## 分层结果"
+        ))
+        self.write(".orchestrator/experience-review.md", "开发入口实测已复验。\n评审结论：通过")
+        for name in ("test-design", "implement", "experience-review", "code-review", "test-run"):
+            self.stage(name, "active")
+            self.stage(name, "completed")
+        self.delivery()
+        self.run_command("validate-structure", "sample")
+        self.write(".orchestrator/experience-review.md", "评审结论：受阻")
+        with self.assertRaises(SystemExit):
+            self.stage("archive", "active")
+        self.write(".orchestrator/experience-review.md", "开发入口实测已复验。\n评审结论：通过")
+        self.stage("archive", "active")
+        state.ARCHIVE_DIR.mkdir()
+        self.change.rename(state.ARCHIVE_DIR / "2026-12-14-sample")
+        self.stage("archive", "completed")
+        self.assertEqual(self.execution()["status"], "completed")
+        with self.assertRaises(SystemExit):
+            self.run_command("init-execution", "sample")
+
+    def test_old_execution_before_code_review_still_requires_trial(self):
+        self.ready_execution()
+        data = self.execution()
+        data["stages"].pop("experience-review")
+        data.pop("experience_review_skip_reason")
+        data["stages"].update({"code-review": "pending", "test-run": "pending"})
+        state.atomic_write_json(state.state_path("execution", "sample"), data)
+        self.run_command("init-execution", "sample")
+        self.assertEqual(self.execution()["current_stage"], "experience-review")
+        with self.assertRaises(SystemExit):
+            self.stage("code-review", "active")
+
+    def test_draft_invalidates_prior_approval(self):
+        self.ready_design()
+        self.run_command("set-gate", "design", "sample", "gate-design", "passed")
+        self.run_command("write-handoff", "sample")
+        self.run_command("write-handoff", "sample", "--status", "draft")
+        self.assertFalse(state.load_json(state.handoff_path("sample"))["design_gate_passed"])
+        with self.assertRaises(SystemExit):
+            self.run_command("write-handoff", "sample")
+        with self.assertRaises(SystemExit):
+            self.run_command("init-execution", "sample")
 
 
 if __name__ == "__main__":

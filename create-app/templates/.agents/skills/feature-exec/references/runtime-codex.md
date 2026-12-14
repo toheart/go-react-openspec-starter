@@ -36,7 +36,7 @@ Codex 自定义 agents 位于 `.codex/agents/*.toml`，与 `.claude/agents/*.md`
 
 ## 执行阶段建议
 
-- 小变更可以直接在主线程完成 `implement -> test-run`
+- 小变更可由主流程负责实现和调度，仍需逐阶段记录体验评审、代码审查和测试证据
 - 需要拆分时，可显式要求 `backend-implementer`、`frontend-implementer`、`test-writer`、
   `backend-reviewer`、`backend-arch-reviewer`、`frontend-reviewer`、`qa-tester`
 - 所有结果必须写回 OpenSpec 与 `.orchestrator`

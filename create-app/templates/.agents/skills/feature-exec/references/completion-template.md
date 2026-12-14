@@ -4,10 +4,12 @@
 **Change**: <name>
 
 ### 产出物
-- 设计交接：openspec/changes/<name>/.orchestrator/handoff.json
-- 执行状态：openspec/changes/<name>/.orchestrator/execution-state.json
-- 测试证据：openspec/changes/<name>/.orchestrator/test-evidence.md
-- 测试指导：openspec/changes/<name>/test-guides/
+- 设计交接：openspec/changes/archive/<date>-<name>/.orchestrator/handoff.json
+- 执行状态：openspec/changes/archive/<date>-<name>/.orchestrator/execution-state.json
+- 体验评审：<报告或跳过依据>
+- 代码审查：<review-evidence.md 与六维结论>
+- 测试证据：openspec/changes/archive/<date>-<name>/.orchestrator/test-evidence.md
+- 测试指导：openspec/changes/archive/<date>-<name>/test-guides/
 - 测试代码：<新增或更新的测试文件>
 - OpenSpec：openspec/changes/archive/<date>-<name>/
 

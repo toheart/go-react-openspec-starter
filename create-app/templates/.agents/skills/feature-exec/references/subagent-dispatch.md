@@ -11,12 +11,15 @@
 | test-design | 主流程决定分层；命中未覆盖风险时，派 qa-test-planner 独立只读审阅反例 | 分层是设计判断，最终层级由主流程确定并写入 `test-evidence.md` |
 | implement | `backend-implementer`、`frontend-implementer` | 按 `tasks.md` 端别分流 |
 | implement（App/API/Integration 测试） | `test-writer` | 只写测试与必要 fixture，不改业务逻辑 |
+| experience-review | 具备浏览器能力且未参与实现的独立评审员 | 首轮只给任务与起点，次轮核对 AS，按体验评审指引分两次提供材料 |
 | code-review | `backend-reviewer`；后端结构性变更额外调度 `backend-arch-reviewer`；`frontend-reviewer` | 无相关 diff 的一端不调度 |
 | test-run | `qa-tester` | 严格按 `test-guides/` 与 `test-evidence.md` 执行并回填 |
 | archive | 不调度 | 由主流程执行 |
 
 `test-writer` 与 `qa-tester` 的分工：Writer 产出测试代码，Runner 执行并报告，两者不合并。
 `reviewer` 是通用审查备用角色，仅在没有对应端别 reviewer 时使用。专项派发遵循 feature-exec 的 code-review 段，指定 baseline 或 specialist 模式、影响路径和所需证据。
+
+体验评审使用通用浏览器 Agent，按 [体验评审指引](experience-review.md) 独立取证。下列原生定义与输入契约用于命名角色。
 
 ## 调度前强制步骤
 

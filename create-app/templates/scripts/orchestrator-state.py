@@ -33,6 +33,7 @@ DESIGN_STAGES = [
 EXECUTION_STAGES = [
     "test-design",
     "implement",
+    "experience-review",
     "code-review",
     "test-run",
     "gate-delivery",
@@ -195,12 +196,23 @@ def migrate_state(role: str, data: dict[str, Any]) -> bool:
         return normalize_active_stage(data)
 
     migrated_stages = {stage: old_stages.get(stage, "pending") for stage in expected_stages}
+    if role == "execution" and "experience-review" not in old_stages:
+        downstream = EXECUTION_STAGES[EXECUTION_STAGES.index("code-review"):]
+        if any(migrated_stages[name] != "pending" for name in downstream):
+            migrated_stages["experience-review"] = "skipped"
+            data["experience_review_skip_reason"] = "旧流程已进入代码审查或后续阶段"
     previous_version = data.get("schema_version", 1)
     data["schema_version"] = CURRENT_SCHEMA_VERSION
     data["migrated_from_schema_version"] = previous_version
     data["stages"] = migrated_stages
 
     current_stage = data.get("current_stage", "")
+    if is_paused(data):
+        if current_stage not in migrated_stages:
+            data["current_stage"] = next((name for name, value in migrated_stages.items() if value == "failed"), "")
+        data.update(status="paused", requires_confirmation=True)
+        normalize_active_stage(data)
+        return True
     if current_stage not in migrated_stages or migrated_stages.get(current_stage) != "active":
         current_stage = next(
             (stage for stage, status in migrated_stages.items() if status == "active"),
@@ -217,6 +229,30 @@ def migrate_state(role: str, data: dict[str, Any]) -> bool:
     return True
 
 
+def is_paused(data: dict[str, Any]) -> bool:
+    return data.get("status") == "paused" or bool(data.get("requires_confirmation"))
+
+
+def invalidate_downstream(data: dict[str, Any], stage: str) -> None:
+    order = ROLE_CONFIG[data["role"]]["stages"]
+    affected = order[order.index(stage):]
+    for name in affected[1:]:
+        data["stages"][name] = "pending"
+    if "experience-review" in affected:
+        data.pop("experience_review_skip_reason", None)
+    data["gate_decisions"] = [
+        item for item in data.get("gate_decisions", []) if item.get("gate") not in affected
+    ]
+
+
+def withdraw_handoff(change: str) -> None:
+    path = handoff_path(change)
+    if path.exists():
+        handoff = load_json(path)
+        handoff.update(status="needs_design_revision", design_gate_passed=False, updated_at=now_iso())
+        atomic_write_json(path, handoff)
+
+
 def ensure_state(
     role: str,
     change_name: str,
@@ -226,6 +262,8 @@ def ensure_state(
 ) -> dict[str, Any]:
     ensure_role(role)
     path = state_path(role, change_name)
+    if force and path.exists() and is_paused(load_json(path)):
+        fail("cannot reset a paused workflow")
     if path.exists() and not force:
         data = load_json(path)
         changed = migrate_state(role, data)
@@ -280,11 +318,24 @@ def sync_handoff_from_execution(change_name: str, execution_state: dict[str, Any
 
 def init_state_command(args: argparse.Namespace) -> None:
     role = args.role
+    existing = state_path(role, args.change_name).exists()
+    new_handoff = False
     if role == "execution":
         validate_execution_input(args.change_name)
+        status = load_json(handoff_path(args.change_name))["status"]
+        new_handoff = status == "design_ready"
+        if status == "completed" or (status == "execution_in_progress" and not existing):
+            fail("cannot initialize execution from this handoff")
     data = ensure_state(role, args.change_name, trust=args.trust, force=args.force)
-    if role == "execution":
-        sync_handoff_from_execution(args.change_name, data)
+    if role == "design" and args.force:
+        withdraw_handoff(args.change_name)
+    if new_handoff:
+        # 重新交接必须从测试设计开始；暂停与失败处置记录独立保留。
+        invalidate_downstream(data, "test-design")
+        data["stages"]["test-design"] = "pending"
+        data["current_stage"] = "test-design"
+        data["status"] = "paused" if is_paused(data) else "active"
+        save_state(role, args.change_name, data)
     print_json(
         {
             "status": "ok",
@@ -326,6 +377,13 @@ def table_rows(content: str, first_header: str) -> list[dict[str, str]]:
 def require_predecessors(role: str, data: dict[str, Any], stage: str) -> None:
     for predecessor in ROLE_CONFIG[role]["stages"][:ROLE_CONFIG[role]["stages"].index(stage)]:
         status = data["stages"].get(predecessor)
+        if predecessor == "experience-review" and status == "skipped" and data.get("experience_review_skip_reason"):
+            continue
+        if predecessor.startswith("gate-") and not any(
+            item.get("gate") == predecessor and item.get("result") == "passed"
+            for item in data.get("gate_decisions", [])
+        ):
+            fail(f"missing passing decision for {predecessor}")
         if status != "completed" and not (predecessor == "explore" and status == "skipped"):
             fail(f"{stage} requires completed stage: {predecessor}")
 
@@ -342,20 +400,51 @@ def validate_design_artifacts(change_name: str) -> None:
     if not scenarios or any(not row.get("验收行为（用户可观察）") for row in scenarios):
         fail("design.md requires observable acceptance scenarios")
     review = read_artifact(change_name, ".orchestrator/design-review.md")
-    if not re.search(r"结论\s*[:：]\s*APPROVE\b", review):
+    decisions = re.findall(r"^[ \t]*(?:- )?结论[ \t]*[:：][ \t]*(.+)$", review, re.M)
+    if [item.strip() for item in decisions] != ["APPROVE"] or not re.fullmatch(
+        r"(?:- )?结论[ \t]*[:：][ \t]*APPROVE", review.splitlines()[-1].strip()
+    ):
         fail("design review must conclude APPROVE")
 
 
 def validate_design_ready(change_name: str) -> None:
     data = load_json(state_path("design", change_name))
     require_predecessors("design", data, "write-handoff")
-    if not any(item.get("gate") == "gate-design" and item.get("result") == "passed" for item in data.get("gate_decisions", [])):
-        fail("handoff requires a passed design gate decision")
     validate_design_artifacts(change_name)
+
+
+REVIEW_DIMENSIONS = {
+    "业务正确性", "安全与权限", "数据与并发一致性", "性能与容量", "架构与可维护性", "测试有效性",
+}
+
+
+def validate_experience(change_name: str) -> None:
+    report = read_artifact(change_name, ".orchestrator/experience-review.md")
+    if report.splitlines()[-1].strip() != "评审结论：通过":
+        fail("experience review has not passed")
+
+
+def validate_review(change_name: str) -> None:
+    report = read_artifact(change_name, ".orchestrator/review-evidence.md")
+    rows = table_rows(report, "维度")
+    if len(rows) != len(REVIEW_DIMENSIONS) or {r["维度"] for r in rows} != REVIEW_DIMENSIONS:
+        fail("review must cover all six dimensions exactly once")
+    for row in rows:
+        evidence = row.get("证据或理由", "")
+        if row.get("结论") not in {"PASS", "N/A"} or evidence.lower() in {
+            "", "待补", "待补证据", "待确认", "n/a", "-", "—", "tbd",
+        } or re.fullmatch(r"<[^>]+>", evidence):
+            fail(f"unresolved review dimension: {row['维度']}")
+    if report.splitlines()[-1].strip() != "评审结论：可继续":
+        fail("review evidence must record a passing conclusion")
 
 
 def validate_delivery(change_name: str) -> None:
     validate_execution_input(change_name)
+    data = load_json(state_path("execution", change_name))
+    if data["stages"].get("experience-review") == "completed":
+        validate_experience(change_name)
+    validate_review(change_name)
     for name in ["tasks.md", "design.md"]:
         content = read_artifact(change_name, name)
         if name == "design.md":
@@ -484,96 +573,74 @@ def validate_test_routing(change_name: str) -> None:
         fail(f"test route IDs differ from scenario mapping: {sorted(seen ^ scenarios)}")
 
 
+def transition_state(role: str, change: str) -> dict[str, Any]:
+    if role == "execution":
+        validate_execution_input(change)
+        if (load_json(handoff_path(change))["status"] != "execution_in_progress"
+                or not state_path(role, change).exists()):
+            fail("run init-execution for the current handoff before changing stages")
+    return ensure_state(role, change)
+
+
+def finish_transition(args: argparse.Namespace, data: dict[str, Any]) -> None:
+    data["current_stage"] = next(
+        (key for key, value in data["stages"].items() if value not in {"completed", "skipped"}), ""
+    )
+    data["status"] = "paused" if is_paused(data) else recompute_overall_status(data)
+    overall = getattr(args, "overall_status", None)
+    if overall and overall != data["status"]:
+        fail("overall status must match stage progress")
+    if args.trust:
+        data["trust"] = True
+    if args.role == "design":
+        withdraw_handoff(args.change_name)
+    save_state(args.role, args.change_name, data)
+
+
 def set_stage_command(args: argparse.Namespace) -> None:
-    role = args.role
-    ensure_role(role)
-    ensure_stage(role, args.stage)
-    if args.status not in STAGE_STATUSES:
-        fail(f"invalid stage status: {args.status}")
-
-    if args.stage == "test-design" and args.status == "completed":
-        validate_test_routing(args.change_name)
-    data = ensure_state(role, args.change_name, trust=args.trust)
-
-    if data.get("requires_confirmation") and args.status in {"active", "completed"}:
-        if not args.resume_confirmed or args.status != "active" or not args.reason:
-            fail("paused failure requires --resume-confirmed and --reason to activate a stage")
-    if args.stage.startswith("gate-") and args.status in {"completed", "skipped"}:
-        fail("gate decisions must use set-gate; gates cannot be skipped")
-    if args.status == "skipped" and args.stage != "explore":
-        fail("only explore may be skipped")
-    if args.status in {"active", "completed"}:
-        require_predecessors(role, data, args.stage)
-        if role == "execution":
-            validate_execution_input(args.change_name)
-    if args.stage == "write-handoff" and args.status == "completed":
+    role, stage, status = args.role, args.stage, args.status
+    ensure_stage(role, stage)
+    reason = (args.reason or "").strip()
+    if stage.startswith("gate-") and status != "active":
+        fail("record gate decisions with set-gate")
+    if stage == "write-handoff" and status != "active":
         fail("handoff completion must use write-handoff")
-    if role == "execution" and args.stage == "archive" and args.status in {"active", "completed"}:
+    if status == "skipped" and stage != "explore" and not (stage == "experience-review" and reason):
+        fail("only explore or experience-review with a reason may be skipped")
+
+    data = transition_state(role, args.change_name)
+    if is_paused(data):
+        if not (args.resume_confirmed and status == "active" and reason):
+            fail("paused failure requires active --resume-confirmed and --reason")
+        data.update(status="active", requires_confirmation=False)
+        data["resume_decision"] = {"stage": stage, "reason": reason, "recorded_at": now_iso()}
+    elif args.resume_confirmed:
+        fail("workflow is not paused")
+
+    require_predecessors(role, data, stage)
+    if status == "completed":
+        if stage == "test-design":
+            validate_test_routing(args.change_name)
+        elif stage == "experience-review":
+            validate_experience(args.change_name)
+        elif stage == "code-review":
+            validate_review(args.change_name)
+    if stage == "archive" and status in {"active", "completed"}:
         validate_delivery(args.change_name)
-
-    if args.status == "active":
-        # 激活某阶段时，把其他 active 阶段和它下游已结束的阶段重置为 pending，
-        # 避免出现「两个 active」或「下游已完成但上游刚回退」的非法组合。
-        stage_order = ROLE_CONFIG[role]["stages"]
-        target_index = stage_order.index(args.stage)
-        for index, stage in enumerate(stage_order):
-            if stage == args.stage:
-                continue
-            if data["stages"][stage] == "active" or (
-                index > target_index
-                and data["stages"][stage] in {"completed", "failed", "skipped"}
-            ):
-                data["stages"][stage] = "pending"
-        data["stages"][args.stage] = args.status
-        data["current_stage"] = args.stage
-        if data.get("requires_confirmation"):
-            data["resume_decision"] = {"reason": args.reason, "recorded_at": now_iso()}
-        data["requires_confirmation"] = False
-        data["gate_decisions"] = [item for item in data.get("gate_decisions", []) if item.get("gate") in stage_order and stage_order.index(item["gate"]) < target_index]
-        if role == "design" and handoff_path(args.change_name).exists():
-            handoff = load_json(handoff_path(args.change_name))
-            handoff.update(status="needs_design_revision", design_gate_passed=False)
-            atomic_write_json(handoff_path(args.change_name), handoff)
-    else:
-        data["stages"][args.stage] = args.status
-
-    if args.overall_status == "completed" and recompute_overall_status(data) != "completed":
-        fail("overall completion requires every mandatory stage to be completed")
-
     if args.overall_status == "paused":
-        if not args.failure_class or not args.reason:
-            fail("paused stage requires --failure-class and --reason")
-        if args.failure_class not in FAILURE_CLASSES:
-            fail(f"invalid failure class: {args.failure_class}")
+        if status != "failed" or not args.failure_class or not reason:
+            fail("pause requires failed --failure-class and --reason")
         data["failure_cycle"] = int(data.get("failure_cycle", 0)) + 1
         data["requires_confirmation"] = True
         data["last_failure"] = {
-            "stage": args.stage,
-            "class": args.failure_class,
-            "reason": args.reason,
-            "recorded_at": now_iso(),
+            "stage": stage, "class": args.failure_class, "reason": reason, "recorded_at": now_iso(),
         }
-        data["current_stage"] = args.stage
-    elif data.get("current_stage") == args.stage and args.status in {
-        "completed",
-        "failed",
-        "skipped",
-    }:
-        next_pending = next(
-            (name for name, status in data["stages"].items() if status == "pending"),
-            "",
-        )
-        data["current_stage"] = next_pending
-
-    if args.overall_status:
-        data["status"] = args.overall_status
-    else:
-        data["status"] = recompute_overall_status(data)
-
-    if args.trust:
-        data["trust"] = True
-
-    save_state(role, args.change_name, data)
+    if status in {"active", "failed", "pending"} or data["stages"][stage] != status:
+        invalidate_downstream(data, stage)
+    if stage == "experience-review" and status == "skipped":
+        data["experience_review_skip_reason"] = reason
+    data["stages"][stage] = status
+    finish_transition(args, data)
     print_json(
         {
             "status": "ok",
@@ -595,56 +662,30 @@ def set_gate_command(args: argparse.Namespace) -> None:
     if args.result not in GATE_RESULTS:
         fail(f"invalid gate result: {args.result}")
 
-    data = ensure_state(role, args.change_name, trust=args.trust)
+    data = transition_state(role, args.change_name)
+    if is_paused(data):
+        fail("resolve paused failure before recording a gate")
+    require_predecessors(role, data, args.gate)
     if args.result == "passed":
-        if not data.get("trust") and not args.confirmed:
+        if not (data.get("trust") or args.trust or args.confirmed):
             fail("non-trust gate requires --confirmed after explicit user approval")
-        require_predecessors(role, data, args.gate)
-        if data.get("requires_confirmation"):
-            fail("paused failure must be resolved before passing a gate")
         if role == "design":
             validate_design_artifacts(args.change_name)
         else:
             validate_delivery(args.change_name)
-    gate_history = data.setdefault("gate_decisions", [])
-    gate_history = [item for item in gate_history if item.get("gate") != args.gate]
+    invalidate_downstream(data, args.gate)
     record: dict[str, Any] = {
         "gate": args.gate,
         "result": args.result,
         "decided_at": now_iso(),
         "confirmed": args.confirmed,
-        "trust": bool(data.get("trust")),
+        "trust": bool(data.get("trust") or args.trust),
     }
     if args.reason:
         record["reason"] = args.reason
-    gate_history.append(record)
-    data["gate_decisions"] = gate_history
-
-    data["stages"][args.gate] = (
-        "completed"
-        if args.result == "passed"
-        else "skipped"
-        if args.result == "skipped"
-        else "failed"
-    )
-    data["status"] = recompute_overall_status(data)
-    if data.get("current_stage") == args.gate and data["stages"][args.gate] != "active":
-        next_pending = next(
-            (name for name, status in data["stages"].items() if status == "pending"),
-            "",
-        )
-        data["current_stage"] = next_pending
-    save_state(role, args.change_name, data)
-
-    if role == "design" and args.result == "failed":
-        handoff_file = handoff_path(args.change_name)
-        if handoff_file.exists():
-            handoff = load_json(handoff_file)
-            handoff["status"] = "needs_design_revision"
-            handoff["design_gate_passed"] = False
-            handoff["updated_at"] = now_iso()
-            atomic_write_json(handoff_file, handoff)
-
+    data["gate_decisions"].append(record)
+    data["stages"][args.gate] = "completed" if args.result == "passed" else "failed"
+    finish_transition(args, data)
     print_json(
         {
             "status": "ok",
@@ -657,8 +698,20 @@ def set_gate_command(args: argparse.Namespace) -> None:
 
 
 def write_handoff_command(args: argparse.Namespace) -> None:
-    ensure_state("design", args.change_name, trust=args.trust)
-    validate_design_ready(args.change_name)
+    path = handoff_path(args.change_name)
+    if path.exists() and load_json(path).get("status") in {"execution_in_progress", "completed"}:
+        fail("reopen design before replacing an execution handoff")
+    design_state = ensure_state("design", args.change_name, trust=args.trust)
+    if is_paused(design_state):
+        fail("cannot publish a paused design")
+    if args.status not in {"design_ready", "draft", "needs_design_revision"}:
+        fail("execution owns in-progress and completed handoffs")
+    ready = args.status == "design_ready"
+    if ready:
+        validate_design_ready(args.change_name)
+    elif design_state["stages"]["gate-design"] == "completed":
+        invalidate_downstream(design_state, "propose")
+        design_state["stages"]["propose"] = "pending"
     optional_artifacts = args.optional or []
     required_artifacts = args.required or ["proposal.md", "design.md", "tasks.md"]
 
@@ -678,7 +731,7 @@ def write_handoff_command(args: argparse.Namespace) -> None:
         "schema_version": CURRENT_SCHEMA_VERSION,
         "change_name": args.change_name,
         "status": args.status,
-        "design_gate_passed": args.design_gate_passed,
+        "design_gate_passed": ready,
         "producer": {
             "ide": args.producer_ide,
             "skill": args.producer_skill,
@@ -692,12 +745,11 @@ def write_handoff_command(args: argparse.Namespace) -> None:
     }
     atomic_write_json(handoff_path(args.change_name), payload)
 
-    design_state = ensure_state("design", args.change_name, trust=args.trust)
-    design_state["stages"]["write-handoff"] = "completed"
-    design_state["current_stage"] = "write-handoff"
-    design_state["status"] = (
-        "completed" if args.status == "design_ready" else design_state.get("status", "active")
+    design_state["stages"]["write-handoff"] = "completed" if ready else "pending"
+    design_state["current_stage"] = next(
+        (key for key, value in design_state["stages"].items() if value not in {"completed", "skipped"}), ""
     )
+    design_state["status"] = recompute_overall_status(design_state)
     save_state("design", args.change_name, design_state)
 
     print_json(
@@ -768,7 +820,7 @@ def validate_pipeline_structure_command(args: argparse.Namespace) -> None:
     if forbidden:
         errors.append(f"design stages contain forbidden stages: {forbidden}")
 
-    for stage in ["test-design", "implement", "code-review", "test-run", "gate-delivery", "archive"]:
+    for stage in ["test-design", "implement", "experience-review", "code-review", "test-run", "gate-delivery", "archive"]:
         if stage not in EXECUTION_STAGES:
             errors.append(f"execution stages must include {stage}")
 
@@ -789,6 +841,9 @@ def validate_pipeline_structure_command(args: argparse.Namespace) -> None:
             gate = "gate-design" if role == "design" else "gate-delivery"
             if data.get("stages", {}).get(gate) == "completed":
                 try:
+                    if not any(item.get("gate") == gate and item.get("result") == "passed"
+                               for item in data.get("gate_decisions", [])):
+                        fail(f"missing passing decision: {gate}")
                     require_predecessors(role, data, gate)
                     if role == "design":
                         validate_design_artifacts(args.change_name)

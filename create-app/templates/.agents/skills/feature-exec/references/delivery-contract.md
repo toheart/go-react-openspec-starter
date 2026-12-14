@@ -1,6 +1,6 @@
 # Feature 共享交付测试契约
 
-本文件定义 feature 交付的测试分层、Required 判定、证据格式与 Gate 计算。`feature-exec`、
+本文件定义 feature 与 bugfix 交付的测试分层、Required 判定、证据格式与 Gate 计算。`feature-exec`、
 `test-design` 与任何测试 Writer / Runner 都以本文为准。
 
 ## 分层
@@ -74,18 +74,20 @@ NOT_RUN / 命令 / 环境，Gate 填 waiver 与遗留风险。
 - `on-demand-browser`、`on-demand-system`：按影响面登记，不自动运行。记录触发条件、环境、
   命令和未运行风险；状态为 `NOT_RUN` 时不得写成 PASS。
 
+feature 交付还需体验评审通过或有跳过理由，以及 [六维审查证据](code-review-contract.md)。bugfix 的暂停与确认只写 Markdown。
+
 `gate-delivery` 通过前检查：
 
 1. P0/P1 场景均在映射表中
 2. `change-gate` Required 总数大于零
 3. 每层 `Executed = PASS + FAIL + SKIP`
 4. `change-gate` Required 的 FAIL、SKIP、NOT_RUN 均为零
-5. Reviewer 无阻断项，`design.md` 的 Review Checklist 已逐条核对
+5. Reviewer 无阻断项，feature 逐条核对设计清单，bugfix 逐项核对诊断和回归
 6. waiver 包含替代验证、批准/确认和遗留风险，且替代验证已实际执行
 
 零用例、全 skip、全部场景仅有 waiver，或只生成测试文件未执行，均不得视为通过。
 
-脚本在 `set-gate ... passed` 与进入 `archive` 时校验前序阶段、任务和 Review Checklist、
+feature 状态脚本在 `set-gate ... passed` 与进入 `archive` 时校验前序阶段、任务和 Review Checklist、
 验收映射、实际测试文件及分层计数。映射表一行记录一个测试证据项，分层结果按这些行汇总；
 测试路径相对仓库根，多个路径用逗号分隔。计划命令由 Runner 回填为实际执行命令。
 验收矩阵的优先级使用 P0/P1/P2；旧矩阵缺少该列时按 P1 校验。P2 可以登记 Optional，

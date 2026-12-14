@@ -23,6 +23,10 @@ Thumbs.db
 # Template build artifacts (not tracked)
 /create-app/templates/frontend/node_modules/
 /create-app/templates/frontend/dist/
+/create-app/templates/frontend/dist-ssr/
+/create-app/templates/frontend/e2e/artifacts/
+/create-app/templates/frontend/*.local
+**/__pycache__/
 /create-app/templates/backend/bin/
 
 # Local skill projections generated from .agents/skills

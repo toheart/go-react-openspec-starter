@@ -7,7 +7,9 @@
     "create-go-react-app": "./bin/create.js"
   },
   "scripts": {
-    "start": "node bin/create.js"
+    "start": "node bin/create.js",
+    "test": "node test/pack.mjs",
+    "publish:verified": "node test/pack.mjs"
   },
   "files": [
     "bin/",

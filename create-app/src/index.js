@@ -1,12 +1,13 @@
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { basename, resolve } from 'node:path';
-import { resolveTargetDir, collectInputs } from './prompts.js';
+import { writeBaseline } from './baseline.js';
+import { resolveTargetDir, collectInputs, projectInputs, toSlug } from './prompts.js';
 import { copyTemplate } from './copy.js';
 import { replaceMetadata } from './metadata.js';
 import { injectOpenSpecContext } from './openspec.js';
 
-export async function main(cliTargetDir) {
+export async function main(cliTargetDir, options = {}) {
   p.intro(pc.bgCyan(pc.black(' create-go-react-app ')));
 
   // Step 0: 确定目标目录
@@ -14,9 +15,12 @@ export async function main(cliTargetDir) {
   const targetDir = resolve(process.cwd(), rawDir);
   const projectDirName = basename(targetDir);
 
-  const inputs = await collectInputs(projectDirName);
+  const inputs = options.yes
+    ? projectInputs(options.slug ?? toSlug(projectDirName), options.module)
+    : await collectInputs(projectDirName);
 
-  const s = p.spinner();
+  // 无人值守模式不启动动画，错误退出不会等待计时器。
+  const s = options.yes ? { start() {}, stop: console.log } : p.spinner();
 
   // Step 1: 复制模板
   s.start(`创建项目目录 ${projectDirName}...`);
@@ -37,30 +41,35 @@ export async function main(cliTargetDir) {
   await replaceReadmePlaceholders(targetDir, inputs);
 
   // Step 5: go mod tidy
-  if (!inputs.skipGoModTidy) {
+  if (!options['skip-go-mod-tidy']) {
     s.start('运行 go mod tidy...');
     try {
       const { execSync } = await import('node:child_process');
       execSync('go mod tidy', { cwd: resolve(targetDir, 'backend'), stdio: 'pipe' });
       s.stop('go mod tidy 完成');
-    } catch {
+    } catch (error) {
+      if (options.yes) throw error;
       s.stop(pc.yellow('go mod tidy 失败（可稍后手动运行）'));
     }
   }
 
-  // Step 6: git init
-  s.start('初始化 Git 仓库...');
-  try {
-    const { execSync } = await import('node:child_process');
-    execSync('git init', { cwd: targetDir, stdio: 'pipe' });
-    execSync('git add -A', { cwd: targetDir, stdio: 'pipe' });
-    execSync('git commit -m "chore: init from create-go-react-app"', {
-      cwd: targetDir,
-      stdio: 'pipe',
-    });
-    s.stop('Git 仓库初始化完成');
-  } catch {
-    s.stop(pc.yellow('Git 初始化跳过（可稍后手动运行）'));
+  await writeBaseline(targetDir);
+  if (!options['skip-git']) {
+    // Step 6: git init
+    s.start('初始化 Git 仓库...');
+    try {
+      const { execSync } = await import('node:child_process');
+      execSync('git init', { cwd: targetDir, stdio: 'pipe' });
+      execSync('git add -A', { cwd: targetDir, stdio: 'pipe' });
+      execSync('git commit -m "chore: init from create-go-react-app"', {
+        cwd: targetDir,
+        stdio: 'pipe',
+      });
+      s.stop('Git 仓库初始化完成');
+    } catch (error) {
+      if (options.yes) throw error;
+      s.stop(pc.yellow('Git 初始化跳过（可稍后手动运行）'));
+    }
   }
 
   // 摘要
@@ -95,6 +104,7 @@ export async function main(cliTargetDir) {
     `  在 AI IDE 中执行 ${pc.cyan('$feature-design <change-name>')} 推进设计，`
   );
   console.log(`  再用 ${pc.cyan('$feature-exec <change-name>')} 完成实现、测试与归档。`);
+  console.log(`  已有缺陷用 ${pc.cyan('$bugfix <change-name>')} 复现、诊断和修复。`);
   console.log('');
 }
 

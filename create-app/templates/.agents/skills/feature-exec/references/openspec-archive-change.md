@@ -8,6 +8,7 @@
 
 - `design-state.json` 已完成设计阶段。
 - `execution-state.json` 已完成 `test-design`、`implement`、`code-review`、`test-run`。
+- 体验评审通过或有跳过理由，review-evidence.md 六维审查均已闭环。
 - `.orchestrator/test-evidence.md` 已存在，且 `change-gate` Required 的 FAIL / SKIP / NOT_RUN 均为零。
 - `gate-delivery` 已通过；非 trust 模式下必须有用户明确确认。
 - 需要保留的测试资产已经落盘。

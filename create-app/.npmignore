@@ -8,3 +8,8 @@ templates/.claude/skills/
 templates/.tmpbin/
 *.log
 .tmpbin/
+**/__pycache__/
+*.pyc
+templates/frontend/dist-ssr/
+templates/frontend/e2e/artifacts/
+templates/frontend/*.local

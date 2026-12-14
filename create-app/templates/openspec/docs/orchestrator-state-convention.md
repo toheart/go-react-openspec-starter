@@ -27,6 +27,8 @@ openspec/changes/<change-name>/.orchestrator/
 ├── handoff.json
 ├── explore-report.md
 ├── design-review.md
+├── experience-review.md
+├── review-evidence.md
 └── test-evidence.md
 ```
 
@@ -82,6 +84,7 @@ openspec/changes/<change-name>/.orchestrator/
   "stages": {
     "test-design": "completed",
     "implement": "completed",
+    "experience-review": "completed",
     "code-review": "completed",
     "test-run": "active",
     "gate-delivery": "pending",
@@ -103,6 +106,13 @@ openspec/changes/<change-name>/.orchestrator/
 
 同一时刻最多只有一个 `active`；脚本在激活某阶段时会把它下游已结束的阶段重置为 `pending`，
 避免出现「下游已完成但上游刚回退」的非法组合。
+
+### 体验和审查证据
+
+- implement 汇合后激活 experience-review。用户可见变更按 [体验评审](../../.agents/skills/feature-exec/references/experience-review.md) 独立试用，experience-review.md 末行写「评审结论：通过」。仅无可见影响可用 `skipped --reason "<依据>"`，脚本保存 experience_review_skip_reason。
+- 恢复旧状态时，已进入 code-review 或后续阶段的旧流程记为 skipped 并保留迁移理由。其余补入 pending。回退到实现会清除此理由，需重新判定。
+- code-review 按 [六维审查契约](../../.agents/skills/feature-exec/references/code-review-contract.md) 写 review-evidence.md。交付与归档复核证据。旧报告可引用原证据补齐缺项。业务真实性、独立性与 diff 时效由主流程验证。
+- Gate 通过只能由 set-gate 记录，非 trust 须带 `--confirmed`。脚本只接受设计报告中唯一独立的「结论：APPROVE」。阶段回退撤销下游决策。重新交接后先 init-execution，从 test-design 重新核对，不得沿用旧 Gate。
 
 ### 失败暂停字段
 
@@ -177,10 +187,20 @@ openspec/changes/<change-name>/.orchestrator/test-evidence.md
 ### 写入规则
 
 1. 设计编排器只写 `design-state.json`、`handoff.json` 以及设计产物。
-2. 执行编排器只写 `execution-state.json`，并同步 `handoff.json.status`。
+2. 执行编排器维护执行证据与 `execution-state.json`，并同步 `handoff.json.status`。
 3. 任一阶段开始时把对应 stage 标记为 `active`；完成时标记为 `completed`。
 4. 失败暂停时必须带 `--failure-class` 与 `--reason`，脚本据此写入 `failure_cycle`。
 5. 状态只能由脚本维护，不手写 JSON。
+
+暂停时禁止强制重置，重新交接和 trust 都不能代替明确确认。仅用户明确同意继续修复后恢复目标阶段，
+记录 resume_decision。暂缓或停止时保持 paused。示例命令如下。
+
+```bash
+python scripts/orchestrator-state.py set-stage execution <change-name> test-run failed --overall-status paused --failure-class business --reason "<失败证据>"
+python scripts/orchestrator-state.py set-stage execution <change-name> implement active --resume-confirmed --reason "<确认的范围>"
+```
+
+`bugfix` 只用 Markdown 记录诊断、处置和交付，不写 feature 状态。
 
 ### 读取规则
 

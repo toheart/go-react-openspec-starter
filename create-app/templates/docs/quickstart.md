@@ -46,8 +46,8 @@ $feature-design user-registration
 
 1. **explore**（按需）— 调研受影响代码、数据模型与风险，写入 `.orchestrator/explore-report.md`
 2. **propose** — 通过 OpenSpec CLI 生成 `proposal.md`、`specs/`、`design.md`、`tasks.md`
-3. **design-review** — 主流程做架构级评审，产出 `.orchestrator/design-review.md` 并把错误响应契约追加进 `design.md`
-4. **gate-design** — 你确认方案（回复选项编号；消息里带 `trust` 则自动通过）
+3. **design-review** — 主流程做架构级评审，产出 `.orchestrator/design-review.md` 并把错误响应契约合并到 `design.md`
+4. **gate-design** — 评审结论为 APPROVE 且满足硬条件时确认。显式 trust 也须满足硬条件
 5. **write-handoff** — 写入 `.orchestrator/handoff.json`，提示下一步
 
 设计完成后继续：
@@ -60,10 +60,11 @@ $feature-exec user-registration
 
 1. **test-design** — 决定最低有效测试层，生成 `test-guides/` 与 `.orchestrator/test-evidence.md`
 2. **implement** — 按 `tasks.md` 的端别标注调度 implementer
-3. **code-review** — 审查并逐条核对 `design.md` 的 Review Checklist
-4. **test-run** — 执行所有 `change-gate` Required 测试并回填证据
-5. **gate-delivery** — 唯一的交付 Gate，按硬条件判定
-6. **archive** — 归档 change
+3. **experience-review** — 独立试用用户可见变化，无影响时记录跳过理由
+4. **code-review** — 记录六维证据并逐条核对 `design.md` 的 Review Checklist
+5. **test-run** — 执行所有 `change-gate` Required 测试并回填证据
+6. **gate-delivery** — 唯一的交付 Gate，按硬条件判定
+7. **archive** — 归档 change
 
 ## 目录导航
 
